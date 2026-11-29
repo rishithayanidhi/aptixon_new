@@ -2,13 +2,20 @@
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
+
 import quoteRoutes from "./modules/quote/quote.route";
+import authRoutes from "./modules/auth/auth.route";
+import adminRoutes from "./modules/admin/admin.route";
+
 import { env } from "./config/env";
 import { apiRateLimiter } from "./middleware/rate-limit.middleware";
 import { errorMiddleware } from "./middleware/error.middleware";
 
 const app = express();
+
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
 
 app.get("/", (_req, res) => {
   res.status(200).json({
@@ -17,8 +24,6 @@ app.get("/", (_req, res) => {
     health: "/api/v1/health",
   });
 });
-
-app.disable("x-powered-by");
 
 app.use(helmet());
 
@@ -36,17 +41,23 @@ app.use(
         callback(new Error("Not allowed by CORS"));
       }
     },
+    credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
 app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
 
 app.use("/api", apiRateLimiter);
 
+// API routes
+app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/quotes", quoteRoutes);
+app.use("/api/v1/admin", adminRoutes);
 
+// Health check
 app.get("/api/v1/health", (_req, res) => {
   res.status(200).json({
     success: true,

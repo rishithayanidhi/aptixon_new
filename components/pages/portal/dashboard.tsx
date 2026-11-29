@@ -73,6 +73,19 @@ export function Dashboard({ kind }: { kind: "admin" | "employee" | "worker" }) {
     setToast(s);
     setTimeout(() => setToast(""), 2600);
   }
+  function signOut() {
+    sessionStorage.removeItem(APTIXON_AUTH_SESSION_KEY);
+    location.href = "/login";
+  }
+
+  if (kind === "employee") {
+    return (
+      <main className="employee-maintenance">
+        <p>This page is under development and maintenance.</p>
+      </main>
+    );
+  }
+
   return (
     <main className="dashboard-page">
       <aside className="dash-sidebar">
@@ -92,14 +105,8 @@ export function Dashboard({ kind }: { kind: "admin" | "employee" | "worker" }) {
             </button>
           ))}
         </nav>
-        <button
-          className="dash-logout"
-          onClick={() => {
-            sessionStorage.removeItem(APTIXON_AUTH_SESSION_KEY);
-            location.href = "/login";
-          }}
-        >
-          <LogOut /> Sign out
+        <button className="dash-logout" onClick={signOut}>
+          <LogOut /> Logout
         </button>
       </aside>
       <section className="dash-main">

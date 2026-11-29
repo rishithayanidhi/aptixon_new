@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/about", destination: "/?route=about" },
       { source: "/admin", destination: "/?route=admin" },
+      {
+        source: "/admin/kanban",
+        destination: "/?route=admin/kanban",
+      },
       { source: "/businesses", destination: "/?route=businesses" },
       {
         source: "/businesses/eventra",
@@ -30,6 +34,10 @@ const nextConfig: NextConfig = {
       {
         source: "/businesses/infotech/request-a-quote",
         destination: "/?route=businesses/infotech/request-a-quote",
+      },
+      {
+        source: "/businesses/infotech/user_dashboard",
+        destination: "/?route=businesses/infotech/user_dashboard",
       },
       {
         source: "/businesses/sports",

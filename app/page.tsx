@@ -1,6 +1,10 @@
+
 import type { ComponentType } from "react";
 import { notFound } from "next/navigation";
+
 import { Dashboard } from "@/components/pages/portal/dashboard";
+import AdminKanbanPage from "@/components/pages/admin/kanban-page";
+
 import AboutPage from "@/components/pages/about-page";
 import CareersPage from "@/components/pages/careers-page";
 import ContactPage from "@/components/pages/contact-page";
@@ -8,6 +12,7 @@ import HomePage from "@/components/pages/home-page";
 import LoginPage from "@/components/pages/login-page";
 import ProjectsPage from "@/components/pages/projects-page";
 import RegisterPage from "@/components/pages/register-page";
+
 import BusinessHomePage from "@/components/pages/businesses/business-home-page";
 import EventraPage from "@/components/pages/businesses/eventra-page";
 import InfotechPage from "@/components/pages/businesses/infotech-page";
@@ -38,10 +43,12 @@ const routePages: Record<string, ComponentType> = {
   "": HomePage,
   about: AboutPage,
   admin: AdminPage,
+  "admin/kanban": AdminKanbanPage,
   businesses: BusinessHomePage,
   "businesses/eventra": EventraPage,
   "businesses/infotech": InfotechPage,
   "businesses/infotech/request-a-quote": InfotechQuotePage,
+  "businesses/infotech/user_dashboard": EmployeePage,
   "businesses/sports": SportsPage,
   careers: CareersPage,
   contact: ContactPage,

@@ -1,55 +1,154 @@
 "use client";
 
-import { useState } from "react";
-import {
-  APTIXON_AUTH_SESSION_KEY,
-  INFOTECH_ROUTE,
-} from "@/lib/auth";
+import { useState, type FormEvent } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
+interface AuthResponse {
+  success: boolean;
+  message: string;
+  user?: {
+    id: string;
+    email: string;
+    fullName: string;
+    role: "USER" | "ADMIN";
+  };
+}
 
 export default function LoginPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const isRegisterMode = pathname === "/register";
+
   const [accountType, setAccountType] = useState<"User" | "Admin">("User");
   const [showPassword, setShowPassword] = useState(false);
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [message, setMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  function completeLogin(defaultRoute: string) {
-    sessionStorage.setItem(APTIXON_AUTH_SESSION_KEY, "true");
-
-    const requestedDestination = new URLSearchParams(location.search).get(
-      "next",
-    );
-    if (requestedDestination) {
-      const destination = new URL(requestedDestination, location.origin);
-      const isInfotechDestination =
-        destination.origin === location.origin &&
-        (destination.pathname === INFOTECH_ROUTE ||
-          destination.pathname.startsWith(`${INFOTECH_ROUTE}/`));
-
-      if (isInfotechDestination) {
-        location.href = destination.href;
-        return;
-      }
-    }
-
-    location.href = defaultRoute;
+  function switchMode(register: boolean) {
+    setMessage("");
+    setShowPassword(false);
+    router.push(register ? "/register" : "/login");
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
 
     const normalizedEmail = email.trim();
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setMessage("Enter a valid email address.");
       return;
     }
 
-    if (!password.trim()) {
+    if (isRegisterMode) {
+      if (fullName.trim().length < 2) {
+        setMessage("Please enter your full name.");
+        return;
+      }
+
+      if (password.length < 8 || password.length > 72) {
+        setMessage("Password must be between 8 and 72 characters.");
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        setMessage("Passwords do not match.");
+        return;
+      }
+
+      if (!acceptedTerms) {
+        setMessage("Please accept the Terms and Conditions.");
+        return;
+      }
+    } else if (!password) {
       setMessage("Enter your password.");
       return;
     }
 
-    completeLogin(accountType === "Admin" ? "/admin" : "/employee");
+    setIsLoading(true);
+
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+      const endpoint = isRegisterMode
+        ? "/api/v1/auth/register"
+        : "/api/v1/auth/login";
+
+      const body = isRegisterMode
+        ? {
+            fullName: fullName.trim(),
+            email: normalizedEmail,
+            password,
+          }
+        : {
+            email: normalizedEmail,
+            password,
+            accountType: accountType === "Admin" ? "ADMIN" : "USER",
+          };
+
+      const response = await fetch(`${apiUrl}${endpoint}`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+      const result = (await response.json()) as AuthResponse;
+
+      if (!response.ok || !result.success) {
+        setMessage(
+          result.message ||
+            (isRegisterMode
+              ? "Registration failed. Please try again."
+              : "Login failed. Please try again."),
+        );
+        return;
+      }
+
+      if (isRegisterMode) {
+        setMessage("Account created successfully. Please sign in.");
+        setPassword("");
+        setConfirmPassword("");
+        setAcceptedTerms(false);
+
+        window.setTimeout(() => {
+          switchMode(false);
+        }, 1200);
+
+        return;
+      }
+
+      if (!result.user) {
+        setMessage("Unable to verify your account. Please try again.");
+        return;
+      }
+
+      if (result.user.role === "ADMIN") {
+        window.location.href = "/admin/kanban";
+        return;
+      }
+
+      if (result.user.role === "USER") {
+        window.location.href = INFOTECH_USER_DASHBOARD_ROUTE;
+        return;
+      }
+
+      setMessage("Your account does not have a valid role.");
+    } catch (error) {
+      console.error("Authentication error:", error);
+      setMessage("Unable to connect to the server. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   function handleGoogleSignIn() {
@@ -68,28 +167,6 @@ export default function LoginPage() {
 
       <section className="layout">
         <div className="intro">
-          <a href="/" className="brand" aria-label="Aptixon Infotech home">
-            <svg
-              className="brandMark"
-              viewBox="0 0 92 82"
-              role="img"
-              aria-label="Aptixon logo"
-            >
-              <path
-                d="M12 68 39 14c3-7 12-7 16 0l26 54c3 7-6 13-12 8L48 48 27 76c-6 7-19 1-15-8Z"
-                fill="currentColor"
-              />
-              <path
-                d="M39 54c5-7 13-7 18 0l-9 10-9-10Z"
-                fill="#fff"
-                opacity=".95"
-              />
-            </svg>
-            <span className="brandName">
-              Aptixon <strong>Infotech</strong><sup>®</sup>
-            </span>
-          </a>
-
           <div className="brandRule" />
 
           <h1>
@@ -105,53 +182,88 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <section className="loginCard" aria-labelledby="login-title">
+        <section
+          key={isRegisterMode ? "register" : "login"}
+          className={`loginCard ${
+            isRegisterMode ? "registerMode" : "loginMode"
+          }`}
+          aria-labelledby="auth-title"
+        >
           <header className="cardHeader">
-            <h2 id="login-title">Sign In</h2>
+            <h2 id="auth-title">
+              {isRegisterMode ? "Create Account" : "Sign In"}
+            </h2>
             <p>
               to <span>Aptixon Infotech</span>
             </p>
           </header>
 
-          <div className="accountSwitch" role="tablist" aria-label="Account type">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={accountType === "User"}
-              className={accountType === "User" ? "activeTab" : "tab"}
-              onClick={() => {
-                setAccountType("User");
-                setMessage("");
-              }}
+          {!isRegisterMode && (
+            <div
+              className="accountSwitch"
+              role="tablist"
+              aria-label="Account type"
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-              </svg>
-              User
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={accountType === "User"}
+                className={accountType === "User" ? "activeTab" : "tab"}
+                onClick={() => {
+                  setAccountType("User");
+                  setMessage("");
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                </svg>
+                User
+              </button>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={accountType === "Admin"}
-              className={
-                accountType === "Admin" ? "activeTab" : "tab"
-              }
-              onClick={() => {
-                setAccountType("Admin");
-                setMessage("");
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="7" width="18" height="14" rx="2" />
-                <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2" />
-              </svg>
-              Admin
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={accountType === "Admin"}
+                className={accountType === "Admin" ? "activeTab" : "tab"}
+                onClick={() => {
+                  setAccountType("Admin");
+                  setMessage("");
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="7" width="18" height="14" rx="2" />
+                  <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2" />
+                </svg>
+                Admin
+              </button>
+            </div>
+          )}
 
-          <form className="form" onSubmit={handleSubmit}>
+          <form
+            key={isRegisterMode ? "register-form" : "login-form"}
+            className="form authFormTransition"
+            onSubmit={handleSubmit}
+          >
+            {isRegisterMode && (
+              <label className="inputWrap">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Enter your full name"
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  minLength={2}
+                  maxLength={150}
+                  required
+                />
+              </label>
+            )}
+
             <label className="inputWrap">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -174,10 +286,18 @@ export default function LoginPage() {
               </svg>
               <input
                 type={showPassword ? "text" : "password"}
-                placeholder="Enter your password"
-                autoComplete={accountType === "User" ? "current-password" : "current-password"}
+                placeholder={
+                  isRegisterMode
+                    ? "Create a password (8–72 characters)"
+                    : "Enter your password"
+                }
+                autoComplete={
+                  isRegisterMode ? "new-password" : "current-password"
+                }
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
+                minLength={isRegisterMode ? 8 : undefined}
+                maxLength={isRegisterMode ? 72 : undefined}
                 required
               />
               <button
@@ -200,22 +320,62 @@ export default function LoginPage() {
               </button>
             </label>
 
-            <div className="forgotRow">
-              <button
-                type="button"
-                onClick={() =>
-                  setMessage(
-                    "Password recovery is not configured yet. Contact Aptixon support.",
-                  )
-                }
-              >
-                Forgot password?
-              </button>
-            </div>
+            {isRegisterMode && (
+              <>
+                <label className="inputWrap">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4" y="10" width="16" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                  </svg>
+                  <input
+                    type="password"
+                    placeholder="Confirm your password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    minLength={8}
+                    maxLength={72}
+                    required
+                  />
+                </label>
 
-            <button type="submit" className="signInButton">
-              Sign In <span aria-hidden="true">→</span>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(event) => setAcceptedTerms(event.target.checked)}
+                  />
+                  I accept the Terms and Conditions
+                </label>
+              </>
+            )}
+
+            {!isRegisterMode && (
+              <div className="forgotRow">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMessage(
+                      "Password recovery is not configured yet. Contact Aptixon support.",
+                    )
+                  }
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
+
+            <button type="submit" className="signInButton" disabled={isLoading}>
+              {isLoading
+                ? isRegisterMode
+                  ? "Creating Account..."
+                  : "Signing In..."
+                : isRegisterMode
+                  ? "Create Account"
+                  : "Sign In"}
+              {!isLoading && <span aria-hidden="true">→</span>}
             </button>
+
             {message && (
               <p className="formMessage" role="alert">
                 {message}
@@ -223,27 +383,43 @@ export default function LoginPage() {
             )}
           </form>
 
-          <div className="separator">
-            <span />
-            <b>or</b>
-            <span />
-          </div>
+          {!isRegisterMode && (
+            <>
+              <div className="separator">
+                <span />
+                <b>or</b>
+                <span />
+              </div>
 
-          <button
-            type="button"
-            className="googleButton"
-            onClick={handleGoogleSignIn}
-          >
-            <span className="googleG">G</span>
-            Continue with Google
-          </button>
+              <button
+                type="button"
+                className="googleButton"
+                onClick={handleGoogleSignIn}
+              >
+                <span className="googleG">G</span>
+                Continue with Google
+              </button>
+            </>
+          )}
 
           <p className="registerText">
-            New to Aptixon Infotech? <a href="/register">Register Now</a>
+            {isRegisterMode ? (
+              <>
+                Already have an account? <Link href="/login">Sign In</Link>
+              </>
+            ) : accountType === "User" ? (
+              <>
+                New to Aptixon Infotech?{" "}
+                <Link href="/register">Register Now</Link>
+              </>
+            ) : (
+              <span aria-disabled="true">
+                Registration is unavailable for Admin accounts.
+              </span>
+            )}
           </p>
         </section>
       </section>
-      
     </main>
   );
 }

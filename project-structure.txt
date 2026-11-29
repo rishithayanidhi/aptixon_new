@@ -1,0 +1,91 @@
+aptixon-nextjs-project/
+├── .gitattributes
+├── .gitignore
+├── app/
+│   ├── globals.css
+│   ├── layout.tsx
+│   └── page.tsx
+├── backend/
+│   └── src/
+│       ├── config/
+│       │   ├── database.ts
+│       │   ├── env.ts
+│       │   └── redis.ts
+│       ├── middleware/
+│       │   ├── auth.middleware.ts
+│       │   ├── error.middleware.ts
+│       │   ├── rate-limit.middleware.ts
+│       │   └── validation.middleware.ts
+│       ├── modules/
+│       │   ├── admin/
+│       │   ├── auth/
+│       │   ├── careers/
+│       │   ├── contact/
+│       │   │   ├── contact.controller.ts
+│       │   │   ├── contact.route.ts
+│       │   │   ├── contact.schema.ts
+│       │   │   └── contact.services.ts
+│       │   ├── projects/
+│       │   └── quote/
+│       │       ├── quote.controller.ts
+│       │       ├── quote.route.ts
+│       │       ├── quote.schema.ts
+│       │       └── quote.services.ts
+│       ├── services/
+│       └── utils/
+├── components/
+│   ├── layout/
+│   │   ├── app-shell.tsx
+│   │   └── navigation.tsx
+│   └── pages/
+│       ├── about-page.tsx
+│       ├── careers-page.tsx
+│       ├── contact-page.tsx
+│       ├── home-page.tsx
+│       ├── login-page.tsx
+│       ├── projects-page.tsx
+│       ├── register-page.tsx
+│       ├── businesses/
+│       │   ├── business-detail.tsx
+│       │   ├── business-home-page.tsx
+│       │   ├── eventra-page.tsx
+│       │   ├── infotech-page.tsx
+│       │   ├── infotech-quote-form.tsx
+│       │   ├── infotech-services.tsx
+│       │   └── sports-page.tsx
+│       └── portal/
+│           └── dashboard.tsx
+├── docker-compose.yml
+├── lib/
+│   └── infotech-quote-options.ts
+├── next-env.d.ts
+├── next.config.mjs
+├── next.config.ts
+├── package-lock.json
+├── package.json
+├── playwright.config.ts
+├── prisma/
+│   ├── migrations/
+│   │   ├── 20261118000000_init/
+│   │   │   └── migration.sql
+│   │   └── migration_lock.toml
+│   └── schema.prisma
+├── public/
+│   └── images/
+│       ├── about-building.jpeg
+│       ├── about_us.jpeg
+│       ├── aptixon-building-background.jpeg
+│       ├── aptixon-events.png
+│       ├── aptixon-events.webp
+│       ├── aptixon-infotech-hero.png
+│       ├── aptixon-infotech.png
+│       ├── aptixon-infotech.webp
+│       ├── aptixon-logo.jpeg
+│       ├── aptixon-logo.webp
+│       ├── aptixon-sports.png
+│       ├── aptixon-sports.webp
+│       └── careers-office.png
+├── README.md
+├── tsconfig.json
+├── tsconfig.tsbuildinfo
+└── vitest.config.mts

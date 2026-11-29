@@ -4,8 +4,29 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, Mail, Menu, X } from "lucide-react";
-import { INFOTECH_LOGIN_HREF } from "@/lib/auth";
+import {
+  ChevronDown,
+  Mail,
+  Menu,
+  X,
+} from "lucide-react";
+import {
+  INFOTECH_LOGIN_HREF,
+  INFOTECH_ROUTE,
+  INFOTECH_USER_DASHBOARD_ROUTE,
+} from "@/lib/auth";
+
+interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: "USER" | "ADMIN";
+}
+
+interface CurrentUserResponse {
+  success: boolean;
+  user?: AuthUser;
+}
 
 const links = [
   ["Home", "/"],
@@ -17,7 +38,7 @@ const links = [
 ];
 
 const businessLinks = [
-  ["Aptixon Infotech", INFOTECH_LOGIN_HREF],
+  ["Aptixon Infotech", INFOTECH_ROUTE],
   ["Aptixon Sports", "/businesses/sports"],
   ["Aptixon EVENTRA", "/businesses/eventra"],
 ];
@@ -25,15 +46,108 @@ const businessLinks = [
 export function Navigation() {
   const [open, setOpen] = useState(false);
   const [businessMenuOpen, setBusinessMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+
   const pathname = usePathname();
+
+  // Authentication controls appear on Infotech and portal pages.
+  const isInfotechPage =
+    pathname === INFOTECH_ROUTE ||
+    (pathname.startsWith(`${INFOTECH_ROUTE}/`) &&
+      pathname !== INFOTECH_USER_DASHBOARD_ROUTE);
+  const isAdminPortal = pathname === "/admin/kanban";
+  const isEmployeePortal =
+    pathname === INFOTECH_USER_DASHBOARD_ROUTE || pathname === "/employee";
+  const isPortal = isAdminPortal || isEmployeePortal;
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   useEffect(() => {
+    let active = true;
+
+    async function checkSession() {
+      if (!isInfotechPage && !isPortal) {
+        if (active) {
+          setAuthChecked(false);
+          setUser(null);
+        }
+        return;
+      }
+
+      try {
+        const apiUrl =
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+        const response = await fetch(`${apiUrl}/api/v1/auth/me`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          if (active) setUser(null);
+          return;
+        }
+
+        const result =
+          (await response.json()) as CurrentUserResponse;
+
+        if (active) {
+          setUser(result.success && result.user ? result.user : null);
+        }
+      } catch (error) {
+        console.error("Navigation session check failed:", error);
+
+        if (active) setUser(null);
+      } finally {
+        if (active) setAuthChecked(true);
+      }
+    }
+
+    checkSession();
+
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
     setOpen(false);
     setBusinessMenuOpen(false);
+    setAccountMenuOpen(false);
+    setLogoutError("");
   }, [pathname]);
+
+  async function handleLogout() {
+    setIsLoggingOut(true);
+    setLogoutError("");
+
+    try {
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+      const response = await fetch(`${apiUrl}/api/v1/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        throw new Error("Logout failed. Please try again.");
+      }
+
+      setUser(null);
+      window.location.assign(INFOTECH_ROUTE);
+    } catch (error) {
+      console.error("Logout error:", error);
+      setLogoutError("Unable to log out. Please try again.");
+      setIsLoggingOut(false);
+    }
+  }
 
   return (
     <header className="site-header">
@@ -56,6 +170,7 @@ export function Navigation() {
           className="mobile-toggle"
           onClick={() => setOpen(!open)}
           aria-label="Toggle menu"
+          aria-expanded={open}
         >
           {open ? <X /> : <Menu />}
         </button>
@@ -110,13 +225,77 @@ export function Navigation() {
           )}
         </nav>
 
-        <Link
-          className="btn btn-green nav-cta"
-          href="/contact"
-          prefetch={false}
-        >
-          <Mail size={17} /> Get in Touch
-        </Link>
+        {/* Top-right action */}
+        <div className="nav-account">
+          {!isInfotechPage && !isPortal && (
+            <Link
+              className="btn btn-green nav-cta"
+              href="/contact"
+              prefetch={false}
+            >
+              <Mail size={17} />
+              Get in Touch
+            </Link>
+          )}
+
+          {authChecked &&
+            user &&
+            (isInfotechPage ||
+              (isAdminPortal && user.role === "ADMIN") ||
+              (isEmployeePortal && user.role === "USER")) && (
+              <div
+                className={`nav-dropdown ${accountMenuOpen ? "open" : "closed"}`}
+                onMouseEnter={() => setAccountMenuOpen(true)}
+                onMouseLeave={() => setAccountMenuOpen(false)}
+              >
+                <button
+                  type="button"
+                  className={`portal-nav-trigger${accountMenuOpen ? " active" : ""}`}
+                  aria-expanded={accountMenuOpen}
+                  onClick={() => setAccountMenuOpen(true)}
+                >
+                  {user.role === "ADMIN" ? "Admin" : "User"}
+                  <ChevronDown size={14} />
+                </button>
+
+                <div className="nav-dropdown-menu portal-nav-menu">
+                  <div className="portal-nav-details">
+                    <strong>{user.fullName}</strong>
+                    <span>{user.email}</span>
+                    <small>
+                      {user.role === "ADMIN" ? "Administrator" : "User"}
+                    </small>
+                  </div>
+
+                  {logoutError && (
+                    <p className="formMessage" role="alert">
+                      {logoutError}
+                    </p>
+                  )}
+
+                  <button
+                    type="button"
+                    className="portal-nav-logout"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                  >
+                    {isLoggingOut ? "Logging out..." : "Logout"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+          {isInfotechPage && authChecked && !user && (
+            <Link
+              className="nav-login-link"
+              href={INFOTECH_LOGIN_HREF}
+              prefetch={false}
+            >
+              Login
+            </Link>
+          )}
+
+        </div>
       </div>
     </header>
   );

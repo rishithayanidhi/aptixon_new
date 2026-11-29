@@ -1,0 +1,160 @@
+
+import type { Request, Response, NextFunction } from "express";
+
+import { env } from "../../config/env";
+import {
+  AuthServiceError,
+  registerUser,
+  loginUser,
+  revokeSession,
+} from "./auth.service";
+
+import type { RegisterInput, LoginInput } from "./auth.schema";
+
+const SESSION_COOKIE_NAME = "aptixon_session";
+
+const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: env.NODE_ENV === "production",
+  sameSite: env.NODE_ENV === "production" ? "none" as const : "lax" as const,
+  path: "/",
+};
+
+function isTrustedOrigin(req: Request): boolean {
+  const origin = req.get("origin");
+
+  if (!origin) {
+    return false;
+  }
+
+  const allowedOrigins = [
+    env.FRONTEND_URL,
+    ...(env.NODE_ENV === "development"
+      ? ["http://localhost:3000"]
+      : []),
+  ];
+
+  return allowedOrigins.includes(origin);
+}
+
+function rejectUntrustedOrigin(res: Response) {
+  return res.status(403).json({
+    success: false,
+    message: "Request origin is not allowed.",
+  });
+}
+
+function handleControllerError(
+  error: unknown,
+  next: NextFunction,
+  res: Response
+) {
+  if (error instanceof AuthServiceError) {
+    return res.status(error.statusCode).json({
+      success: false,
+      message: error.message,
+    });
+  }
+
+  return next(error);
+}
+
+// Register a normal user.
+export async function registerController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  if (!isTrustedOrigin(req)) {
+    return rejectUntrustedOrigin(res);
+  }
+
+  try {
+    const user = await registerUser(req.body as RegisterInput);
+
+    return res.status(201).json({
+      success: true,
+      message: "Account registered successfully.",
+      user,
+    });
+  } catch (error) {
+    return handleControllerError(error, next, res);
+  }
+}
+
+// Log in and issue an HttpOnly session cookie.
+export async function loginController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  if (!isTrustedOrigin(req)) {
+    return rejectUntrustedOrigin(res);
+  }
+
+  try {
+    const result = await loginUser(req.body as LoginInput);
+
+    res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
+      ...cookieOptions,
+      maxAge: SESSION_DURATION_MS,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Login successful.",
+      user: result.user,
+      expiresAt: result.expiresAt,
+    });
+  } catch (error) {
+    return handleControllerError(error, next, res);
+  }
+}
+
+// Log out and revoke the database session.
+export async function logoutController(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  if (!isTrustedOrigin(req)) {
+    return rejectUntrustedOrigin(res);
+  }
+
+  try {
+    const sessionToken = req.cookies?.[SESSION_COOKIE_NAME];
+
+    if (sessionToken) {
+      await revokeSession(sessionToken);
+    }
+
+    res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful.",
+    });
+  } catch (error) {
+    return handleControllerError(error, next, res);
+  }
+}
+
+// Return the authenticated user's profile.
+export function getCurrentUserController(
+  req: Request,
+  res: Response
+) {
+  if (!req.authUser) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication required.",
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    user: req.authUser,
+  });
+}

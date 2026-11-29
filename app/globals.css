@@ -277,6 +277,60 @@ svg {
   background: #f3f8f2;
 }
 
+.portal-nav-menu {
+  width: 260px;
+}
+
+.portal-nav-trigger {
+  font-family: "Manrope", sans-serif;
+}
+
+.portal-nav-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 13px 13px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.portal-nav-details strong {
+  font-size: 14px;
+}
+
+.portal-nav-details span,
+.portal-nav-details small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.portal-nav-logout {
+  justify-self: start;
+  padding: 12px 13px;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.portal-nav-logout:hover {
+  color: var(--green-dark);
+}
+
+.employee-maintenance {
+  min-height: calc(100vh - 76px);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.employee-maintenance p {
+  margin: 0;
+  text-align: center;
+}
+
 .nav-dropdown.open .nav-dropdown-menu {
   visibility: visible;
   opacity: 1;
@@ -2667,6 +2721,15 @@ svg {
 
 .dash-logout {
   margin-top: auto;
+  padding: 8px 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dash-logout:hover {
+  color: #fff;
+  background: transparent;
 }
 
 .dash-main {
@@ -3247,6 +3310,14 @@ svg {
     transform: none;
   }
 
+  .portal-nav-menu {
+    width: 100%;
+  }
+
+  .employee-maintenance {
+    min-height: calc(100vh - 68px);
+  }
+
   .nav-dropdown.open .nav-dropdown-menu {
     display: grid;
     transform: none;
@@ -3693,11 +3764,7 @@ svg {
 .infotech-process-section {
   padding: 40px 0 44px;
   background:
-    radial-gradient(
-      ellipse at 12% 0,
-      rgba(77, 220, 66, 0.1),
-      transparent 34%
-    ),
+    radial-gradient(ellipse at 12% 0, rgba(77, 220, 66, 0.1), transparent 34%),
     linear-gradient(180deg, #f8fafc, #eef4fa);
 }
 
@@ -4316,8 +4383,17 @@ svg {
   isolation: isolate;
   padding: 22px 0 24px;
   background:
-    radial-gradient(ellipse at 83% 75%, rgba(0, 159, 255, 0.2), transparent 34%),
-    linear-gradient(90deg, rgba(6, 27, 67, 0.88) 0%, rgba(6, 27, 67, 0.68) 52%, rgba(6, 27, 67, 0.48) 100%),
+    radial-gradient(
+      ellipse at 83% 75%,
+      rgba(0, 159, 255, 0.2),
+      transparent 34%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(6, 27, 67, 0.88) 0%,
+      rgba(6, 27, 67, 0.68) 52%,
+      rgba(6, 27, 67, 0.48) 100%
+    ),
     url("/images/aptixon-building-background.jpeg") center 22% / cover no-repeat;
 }
 
@@ -4331,7 +4407,11 @@ svg {
 .about-hero::before {
   inset: auto -5% -92% 53%;
   height: 190%;
-  background: radial-gradient(ellipse, rgba(0, 201, 255, 0.24), transparent 65%);
+  background: radial-gradient(
+    ellipse,
+    rgba(0, 201, 255, 0.24),
+    transparent 65%
+  );
   transform: rotate(-12deg);
 }
 
@@ -4417,7 +4497,11 @@ svg {
 .about-guides {
   padding: 28px 0 54px;
   background:
-    radial-gradient(ellipse at 50% 0, rgba(213, 232, 255, 0.7), transparent 60%),
+    radial-gradient(
+      ellipse at 50% 0,
+      rgba(213, 232, 255, 0.7),
+      transparent 60%
+    ),
     linear-gradient(135deg, #f3f8ff, #edf5ff);
 }
 
@@ -4487,7 +4571,9 @@ svg {
 .about-value-heading h3 {
   margin: 0;
   color: #102b57;
-  font: 800 17px/1.2 "Manrope", sans-serif;
+  font:
+    800 17px/1.2 "Manrope",
+    sans-serif;
 }
 
 .about-value-card p {
@@ -4547,8 +4633,16 @@ svg {
   isolation: isolate;
   padding: 22px 0 24px;
   background:
-    radial-gradient(ellipse at 70% 52%, rgba(0, 159, 255, 0.2), transparent 28%),
-    radial-gradient(ellipse at 0% 100%, rgba(0, 190, 163, 0.25), transparent 22%),
+    radial-gradient(
+      ellipse at 70% 52%,
+      rgba(0, 159, 255, 0.2),
+      transparent 28%
+    ),
+    radial-gradient(
+      ellipse at 0% 100%,
+      rgba(0, 190, 163, 0.25),
+      transparent 22%
+    ),
     linear-gradient(112deg, #041b40 0%, #061d46 54%, #06275b 100%);
 }
 
@@ -4564,7 +4658,10 @@ svg {
   inset: auto auto -100px -90px;
   width: 280px;
   height: 190px;
-  background-image: radial-gradient(rgba(0, 210, 230, 0.66) 1.2px, transparent 1.5px);
+  background-image: radial-gradient(
+    rgba(0, 210, 230, 0.66) 1.2px,
+    transparent 1.5px
+  );
   background-size: 14px 14px;
   mask-image: radial-gradient(ellipse, #000 5%, transparent 72%);
 }
@@ -4574,7 +4671,10 @@ svg {
   bottom: -120px;
   width: 300px;
   height: 220px;
-  background-image: radial-gradient(rgba(0, 190, 255, 0.52) 1.2px, transparent 1.5px);
+  background-image: radial-gradient(
+    rgba(0, 190, 255, 0.52) 1.2px,
+    transparent 1.5px
+  );
   background-size: 14px 14px;
   mask-image: radial-gradient(ellipse, #000 5%, transparent 72%);
 }
@@ -4598,7 +4698,9 @@ svg {
   max-width: 580px;
   margin: 0 0 12px;
   color: #fff;
-  font: 800 clamp(32px, 3.2vw, 44px) / 1.08 "Manrope", sans-serif;
+  font:
+    800 clamp(32px, 3.2vw, 44px) / 1.08 "Manrope",
+    sans-serif;
   letter-spacing: -1.5px;
 }
 
@@ -4685,7 +4787,9 @@ svg {
   background: #051936;
   border: 2px solid #00c8ed;
   border-radius: 13px;
-  box-shadow: 0 10px 24px rgba(0, 8, 28, 0.5), 0 0 16px rgba(0, 193, 244, 0.28);
+  box-shadow:
+    0 10px 24px rgba(0, 8, 28, 0.5),
+    0 0 16px rgba(0, 193, 244, 0.28);
 }
 
 .projects-hero-panel img {
@@ -4736,8 +4840,16 @@ svg {
   overflow: hidden;
   padding: 36px 0 68px;
   background:
-    radial-gradient(ellipse at 15% 0%, rgba(207, 255, 218, 0.62), transparent 26%),
-    radial-gradient(ellipse at 90% 70%, rgba(221, 226, 255, 0.72), transparent 34%),
+    radial-gradient(
+      ellipse at 15% 0%,
+      rgba(207, 255, 218, 0.62),
+      transparent 26%
+    ),
+    radial-gradient(
+      ellipse at 90% 70%,
+      rgba(221, 226, 255, 0.72),
+      transparent 34%
+    ),
     linear-gradient(135deg, #f8fcff, #f2f7ff 55%, #f5f8ff);
 }
 
@@ -4994,7 +5106,11 @@ svg {
   isolation: isolate;
   padding: 22px 0 24px;
   background:
-    radial-gradient(ellipse at 38% 100%, rgba(0, 130, 228, 0.18), transparent 34%),
+    radial-gradient(
+      ellipse at 38% 100%,
+      rgba(0, 130, 228, 0.18),
+      transparent 34%
+    ),
     linear-gradient(110deg, #041a40, #062451 58%, #031c3d);
 }
 
@@ -5003,7 +5119,12 @@ svg {
   z-index: -1;
   inset: 0 0 0 auto;
   width: 52%;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 48%,
+    #000 100%
+  );
   mask-image: linear-gradient(90deg, transparent 0%, #000 48%, #000 100%);
 }
 
@@ -5018,14 +5139,15 @@ svg {
 .careers-hero-image::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    #041a40 0%,
-    rgba(4, 26, 64, 0.88) 16%,
-    rgba(4, 26, 64, 0.48) 48%,
-    rgba(4, 26, 64, 0.18) 100%
-  ),
-  linear-gradient(rgba(5, 35, 75, 0.14), rgba(5, 35, 75, 0.14));
+  background:
+    linear-gradient(
+      90deg,
+      #041a40 0%,
+      rgba(4, 26, 64, 0.88) 16%,
+      rgba(4, 26, 64, 0.48) 48%,
+      rgba(4, 26, 64, 0.18) 100%
+    ),
+    linear-gradient(rgba(5, 35, 75, 0.14), rgba(5, 35, 75, 0.14));
   content: "";
 }
 
@@ -5060,7 +5182,9 @@ svg {
 .careers-hero-copy h1 {
   margin: 0 0 8px;
   color: #fff;
-  font: 800 clamp(34px, 3.8vw, 46px) / 1.03 "Manrope", sans-serif;
+  font:
+    800 clamp(34px, 3.8vw, 46px) / 1.03 "Manrope",
+    sans-serif;
   letter-spacing: -1.5px;
 }
 
@@ -5114,8 +5238,16 @@ svg {
   position: relative;
   padding: 48px 0 110px;
   background:
-    radial-gradient(ellipse at 0% 3%, rgba(182, 255, 202, 0.54), transparent 23%),
-    radial-gradient(ellipse at 100% 100%, rgba(173, 235, 206, 0.5), transparent 25%),
+    radial-gradient(
+      ellipse at 0% 3%,
+      rgba(182, 255, 202, 0.54),
+      transparent 23%
+    ),
+    radial-gradient(
+      ellipse at 100% 100%,
+      rgba(173, 235, 206, 0.5),
+      transparent 25%
+    ),
     linear-gradient(135deg, #f8fcff, #f1f7ff 58%, #f7fbff);
 }
 
@@ -5137,7 +5269,9 @@ svg {
 .careers-opportunities > h2 {
   margin: 0 0 18px;
   color: #102b57;
-  font: 800 clamp(25px, 2.5vw, 31px) / 1.15 "Manrope", sans-serif;
+  font:
+    800 clamp(25px, 2.5vw, 31px) / 1.15 "Manrope",
+    sans-serif;
   letter-spacing: -0.5px;
 }
 
@@ -5212,7 +5346,9 @@ svg {
 .careers-role-list .role-card h3 {
   margin: 2px 0 3px;
   color: #102b57;
-  font: 800 15px/1.3 "Manrope", sans-serif;
+  font:
+    800 15px/1.3 "Manrope",
+    sans-serif;
 }
 
 .careers-role-list .role-card p {
@@ -5233,7 +5369,11 @@ svg {
   isolation: isolate;
   padding: 30px;
   background:
-    radial-gradient(ellipse at 100% 0%, rgba(147, 247, 206, 0.32), transparent 35%),
+    radial-gradient(
+      ellipse at 100% 0%,
+      rgba(147, 247, 206, 0.32),
+      transparent 35%
+    ),
     linear-gradient(145deg, #fff, #f6fffb);
   border: 1px solid #dce9f8;
   border-radius: 20px;
@@ -5243,7 +5383,9 @@ svg {
 .careers-form h2 {
   margin: 0 0 20px;
   color: #102b57;
-  font: 800 24px/1.2 "Manrope", sans-serif;
+  font:
+    800 24px/1.2 "Manrope",
+    sans-serif;
   letter-spacing: -0.4px;
 }
 
@@ -5445,7 +5587,11 @@ svg {
   isolation: isolate;
   padding: 22px 0 24px;
   background:
-    radial-gradient(ellipse at 82% 55%, rgba(0, 159, 255, 0.2), transparent 30%),
+    radial-gradient(
+      ellipse at 82% 55%,
+      rgba(0, 159, 255, 0.2),
+      transparent 30%
+    ),
     linear-gradient(112deg, #061b43 0%, #082b63 62%, #063b78 100%);
 }
 
@@ -5496,7 +5642,9 @@ svg {
 }
 
 .contact-page > .contact-hero h1 {
-  font: 800 clamp(34px, 3.8vw, 46px) / 1.03 "Manrope", sans-serif;
+  font:
+    800 clamp(34px, 3.8vw, 46px) / 1.03 "Manrope",
+    sans-serif;
   letter-spacing: -1.5px;
 }
 
@@ -5512,8 +5660,16 @@ svg {
   position: relative;
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 0% 12%, rgba(191, 255, 204, 0.48), transparent 26%),
-    radial-gradient(ellipse at 100% 95%, rgba(167, 229, 198, 0.42), transparent 28%),
+    radial-gradient(
+      ellipse at 0% 12%,
+      rgba(191, 255, 204, 0.48),
+      transparent 26%
+    ),
+    radial-gradient(
+      ellipse at 100% 95%,
+      rgba(167, 229, 198, 0.42),
+      transparent 28%
+    ),
     linear-gradient(135deg, #fbfdff 0%, #f3f8ff 55%, #f8fcff 100%);
 }
 
@@ -5635,9 +5791,21 @@ svg {
   z-index: -3;
   inset: 0;
   background:
-    radial-gradient(ellipse at 92% 8%, rgba(0, 205, 122, .34), transparent 27%),
-    radial-gradient(ellipse at 4% 78%, rgba(0, 190, 138, .28), transparent 30%),
-    radial-gradient(ellipse at 56% 55%, rgba(0, 105, 139, .2), transparent 48%),
+    radial-gradient(
+      ellipse at 92% 8%,
+      rgba(0, 205, 122, 0.34),
+      transparent 27%
+    ),
+    radial-gradient(
+      ellipse at 4% 78%,
+      rgba(0, 190, 138, 0.28),
+      transparent 30%
+    ),
+    radial-gradient(
+      ellipse at 56% 55%,
+      rgba(0, 105, 139, 0.2),
+      transparent 48%
+    ),
     linear-gradient(115deg, #03152f 0%, #06284b 52%, #031733 100%);
   content: "";
 }
@@ -5649,10 +5817,10 @@ svg {
   right: -130px;
   width: 650px;
   height: 300px;
-  border: 2px solid rgba(19, 178, 72, .65);
+  border: 2px solid rgba(19, 178, 72, 0.65);
   border-radius: 50%;
   transform: rotate(-25deg);
-  box-shadow: 0 15px 45px rgba(20, 180, 76, .08);
+  box-shadow: 0 15px 45px rgba(20, 180, 76, 0.08);
 }
 
 .rightGlow {
@@ -5663,14 +5831,14 @@ svg {
   width: 500px;
   height: 420px;
   border-radius: 50%;
-  background: rgba(0, 205, 122, .16);
+  background: rgba(0, 205, 122, 0.16);
   filter: blur(70px);
 }
 
 .layout {
   display: grid;
   width: min(1160px, 100%);
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   align-items: center;
   gap: clamp(36px, 5vw, 72px);
 }
@@ -5737,7 +5905,7 @@ svg {
 
 .introText {
   margin: 18px 0 0;
-  color: rgba(242, 247, 255, .84);
+  color: rgba(242, 247, 255, 0.84);
   font-size: clamp(16px, 1.15vw, 18px);
   line-height: 1.55;
 }
@@ -5745,13 +5913,13 @@ svg {
 .loginCard {
   width: 100%;
   padding: clamp(24px, 2.3vw, 34px);
-  border: 1px solid rgba(23, 174, 77, .28);
+  border: 1px solid rgba(23, 174, 77, 0.28);
   border-radius: 30px;
-  background: rgba(255, 255, 255, .92);
+  background: rgba(255, 255, 255, 0.92);
   box-shadow:
-    0 22px 65px rgba(20, 80, 48, .10),
-    0 5px 18px rgba(20, 80, 48, .05),
-    inset 0 1px 0 rgba(255, 255, 255, .9);
+    0 22px 65px rgba(20, 80, 48, 0.1),
+    0 5px 18px rgba(20, 80, 48, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .cardHeader {
@@ -5802,7 +5970,10 @@ svg {
   font: inherit;
   font-size: 16px;
   font-weight: 700;
-  transition: background .2s ease, color .2s ease, box-shadow .2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .tab {
@@ -5813,7 +5984,7 @@ svg {
 .activeTab {
   color: #fff;
   background: linear-gradient(110deg, #49d92c, #079d3c);
-  box-shadow: 0 7px 16px rgba(11, 166, 59, .22);
+  box-shadow: 0 7px 16px rgba(11, 166, 59, 0.22);
 }
 
 .tab svg,
@@ -5849,13 +6020,15 @@ svg {
   border: 1.5px solid #cbd5e2;
   border-radius: 15px;
   background: #fff;
-  box-shadow: 0 2px 5px rgba(16, 29, 53, .025);
-  transition: border-color .2s ease, box-shadow .2s ease;
+  box-shadow: 0 2px 5px rgba(16, 29, 53, 0.025);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .inputWrap:focus-within {
   border-color: #16ae49;
-  box-shadow: 0 0 0 4px rgba(22, 174, 73, .10);
+  box-shadow: 0 0 0 4px rgba(22, 174, 73, 0.1);
 }
 
 .inputWrap > svg {
@@ -5950,18 +6123,20 @@ svg {
   border: 0;
   border-radius: 999px;
   background: linear-gradient(105deg, #43d92d 0%, #00a83f 58%, #00853c 100%);
-  box-shadow: 0 9px 18px rgba(8, 153, 57, .18);
+  box-shadow: 0 9px 18px rgba(8, 153, 57, 0.18);
   color: #fff;
   cursor: pointer;
   font: inherit;
   font-size: 18px;
   font-weight: 750;
-  transition: transform .2s ease, box-shadow .2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .signInButton:hover {
   transform: translateY(-2px);
-  box-shadow: 0 13px 22px rgba(8, 153, 57, .24);
+  box-shadow: 0 13px 22px rgba(8, 153, 57, 0.24);
 }
 
 .signInButton span {
@@ -6000,7 +6175,9 @@ svg {
   font: inherit;
   font-size: 16px;
   font-weight: 700;
-  transition: background .2s ease, border-color .2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .googleButton:hover {
@@ -6012,7 +6189,9 @@ svg {
   color: #4285f4;
   font-size: 29px;
   font-weight: 800;
-  text-shadow: 1px 1px 0 #34a853, -1px -1px 0 #ea4335;
+  text-shadow:
+    1px 1px 0 #34a853,
+    -1px -1px 0 #ea4335;
 }
 
 .registerText {
@@ -6043,23 +6222,27 @@ svg {
   left: 0;
   width: 100%;
   height: 220px;
-  border: 2px solid rgba(14, 184, 70, .45);
+  border: 2px solid rgba(14, 184, 70, 0.45);
   border-radius: 50% 55% 0 0;
-  background: linear-gradient(0deg, rgba(58, 217, 103, .16), rgba(58, 217, 103, 0));
+  background: linear-gradient(
+    0deg,
+    rgba(58, 217, 103, 0.16),
+    rgba(58, 217, 103, 0)
+  );
   transform: rotate(-8deg);
 }
 
 .bottomWaves span:nth-child(2) {
   bottom: 38px;
   left: 80px;
-  border-color: rgba(74, 221, 117, .32);
+  border-color: rgba(74, 221, 117, 0.32);
   transform: rotate(-15deg);
 }
 
 .bottomWaves span:nth-child(3) {
   bottom: 72px;
   left: 160px;
-  border-color: rgba(74, 221, 117, .22);
+  border-color: rgba(74, 221, 117, 0.22);
   transform: rotate(-20deg);
 }
 
@@ -6069,7 +6252,7 @@ svg {
   }
 
   .layout {
-    grid-template-columns: minmax(0, 1fr) minmax(390px, .95fr);
+    grid-template-columns: minmax(0, 1fr) minmax(390px, 0.95fr);
     gap: 32px;
   }
 
@@ -6213,7 +6396,7 @@ svg {
   .bottomWaves {
     bottom: -190px;
     left: -240px;
-    opacity: .7;
+    opacity: 0.7;
   }
 }
 
@@ -6224,5 +6407,149 @@ svg {
   .signInButton,
   .googleButton {
     transition: none;
+  }
+}
+
+/* Aptixon Login / Registration transitions */
+
+.loginCard {
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.loginCard.loginMode {
+  animation: authCardEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.loginCard.registerMode {
+  animation: authCardEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.authFormTransition {
+  animation: authFormEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.authFormTransition .inputWrap,
+.authFormTransition .check {
+  animation: authFieldEnter 0.5s ease both;
+}
+
+.authFormTransition .inputWrap:nth-child(1) {
+  animation-delay: 0.04s;
+}
+
+.authFormTransition .inputWrap:nth-child(2) {
+  animation-delay: 0.09s;
+}
+
+.authFormTransition .inputWrap:nth-child(3) {
+  animation-delay: 0.14s;
+}
+
+.authFormTransition .inputWrap:nth-child(4) {
+  animation-delay: 0.19s;
+}
+
+.authFormTransition .check {
+  animation-delay: 0.24s;
+}
+
+@keyframes authCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.975);
+    filter: blur(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes authFormEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes authFieldEnter {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loginCard.loginMode,
+  .loginCard.registerMode,
+  .authFormTransition,
+  .authFormTransition .inputWrap,
+  .authFormTransition .check {
+    animation: none !important;
+  }
+}
+
+/* ===== Aptixon Profile Navigation ===== */
+
+.nav-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+
+.nav-account .nav-login-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-family: "Manrope", sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+.nav-account .nav-login-link::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -9px;
+  left: 0;
+  height: 2px;
+  background: var(--green);
+  border-radius: 999px;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 180ms ease;
+}
+
+.nav-account .nav-login-link:hover {
+  color: var(--green-dark);
+}
+
+.nav-account .nav-login-link:hover::after {
+  transform: scaleX(1);
+}
+
+@media (max-width: 768px) {
+  .nav-account {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 12px 0;
   }
 }
