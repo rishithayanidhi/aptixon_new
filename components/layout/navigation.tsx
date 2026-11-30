@@ -43,6 +43,20 @@ const businessLinks = [
   ["Aptixon EVENTRA", "/businesses/eventra"],
 ];
 
+async function requestLogout() {
+  const apiUrl =
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+
+  const response = await fetch(`${apiUrl}/api/v1/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    throw new Error("Logout failed. Please try again.");
+  }
+}
+
 export function Navigation() {
   const [open, setOpen] = useState(false);
   const [businessMenuOpen, setBusinessMenuOpen] = useState(false);
@@ -79,6 +93,9 @@ export function Navigation() {
         return;
       }
 
+      setAuthChecked(false);
+      setLogoutError("");
+
       try {
         const apiUrl =
           process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -96,9 +113,34 @@ export function Navigation() {
 
         const result =
           (await response.json()) as CurrentUserResponse;
+        const currentUser =
+          result.success && result.user ? result.user : null;
 
         if (active) {
-          setUser(result.success && result.user ? result.user : null);
+          if (
+            pathname === INFOTECH_ROUTE &&
+            currentUser?.role === "ADMIN"
+          ) {
+            setIsLoggingOut(true);
+
+            try {
+              await requestLogout();
+              if (active) setUser(null);
+            } catch (error) {
+              console.error("Automatic admin logout failed:", error);
+
+              if (active) {
+                setUser(currentUser);
+                setLogoutError(
+                  "Unable to log out automatically. Please try again.",
+                );
+              }
+            } finally {
+              if (active) setIsLoggingOut(false);
+            }
+          } else {
+            setUser(currentUser);
+          }
         }
       } catch (error) {
         console.error("Navigation session check failed:", error);
@@ -128,17 +170,7 @@ export function Navigation() {
     setLogoutError("");
 
     try {
-      const apiUrl =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-
-      const response = await fetch(`${apiUrl}/api/v1/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        throw new Error("Logout failed. Please try again.");
-      }
+      await requestLogout();
 
       setUser(null);
       window.location.assign(INFOTECH_ROUTE);
