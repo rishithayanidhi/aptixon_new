@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   ArrowUpRight,
 } from "lucide-react";
-import { INFOTECH_LOGIN_HREF } from "@/lib/auth";
+import { INFOTECH_ROUTE } from "@/lib/auth";
 
 const businesses = [
   {
@@ -23,7 +23,7 @@ const businesses = [
     ],
     tone: "blue",
     icon: Code2,
-    href: INFOTECH_LOGIN_HREF,
+    href: INFOTECH_ROUTE,
   },
   {
     name: "Aptixon Sports and Games Ventures",
@@ -95,7 +95,7 @@ export default function HomePage() {
           >
             <Link
               className="panel panel-tech"
-              href={INFOTECH_LOGIN_HREF}
+              href={INFOTECH_ROUTE}
               prefetch={false}
             >
               <Code2 />
