@@ -1,184 +1,222 @@
 "use client";
+
 import "./admin-tasks-page.css";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Blocks,
-  Check,
   CheckCircle2,
-  ChevronDown,
   ClipboardList,
-  Cloud,
+  Clock3,
   Code2,
-  Folder,
   Grip,
   ListTodo,
-  Monitor,
-  MoreHorizontal,
-  Plus,
+  RefreshCw,
   Search,
-  X,
-  Clock3,
-  Layers,
+  XCircle,
 } from "lucide-react";
 
-type Status = "todo" | "progress" | "review" | "done";
-type Task = {
-  id: number;
-  title: string;
-  category: string;
-  date: string;
-  status: Status;
-  project: string;
+type RequirementStatus =
+  | "NEW"
+  | "UNDER_REVIEW"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
+type WebsiteRequirement = {
+  id: string;
+  referenceNumber: string;
+  fullName: string;
+  companyName: string | null;
+  email: string;
+  phone: string;
+  websiteType: string;
+  budget: string;
+  timeline: string;
+  status: RequirementStatus;
+  createdAt: string;
+  updatedAt: string;
 };
 
-const initialTasks: Task[] = [
-  {
-    id: 1,
-    title: "Set up production environment",
-    category: "Infrastructure",
-    date: "Dec 05",
-    status: "todo",
-    project: "Aptixon Website",
-  },
-  {
-    id: 2,
-    title: "Design API integration",
-    category: "Backend",
-    date: "Dec 07",
-    status: "todo",
-    project: "Integrations",
-  },
-  {
-    id: 3,
-    title: "Prepare release checklist",
-    category: "DevOps",
-    date: "Dec 10",
-    status: "todo",
-    project: "Aptixon Website",
-  },
-  {
-    id: 4,
-    title: "Implement user authentication",
-    category: "Backend",
-    date: "Dec 03",
-    status: "progress",
-    project: "Aptixon Website",
-  },
-  {
-    id: 5,
-    title: "Build admin analytics",
-    category: "Frontend",
-    date: "Dec 04",
-    status: "progress",
-    project: "Aptixon Website",
-  },
-  {
-    id: 6,
-    title: "Integrate notification service",
-    category: "Backend",
-    date: "Dec 06",
-    status: "progress",
-    project: "Integrations",
-  },
-  {
-    id: 7,
-    title: "Code review – payment module",
-    category: "Backend",
-    date: "Dec 03",
-    status: "review",
-    project: "Integrations",
-  },
-  {
-    id: 8,
-    title: "Verify test cases",
-    category: "QA",
-    date: "Dec 04",
-    status: "review",
-    project: "Mobile App",
-  },
-  {
-    id: 9,
-    title: "Validate deployment",
-    category: "DevOps",
-    date: "Dec 05",
-    status: "review",
-    project: "Aptixon Website",
-  },
-  {
-    id: 10,
-    title: "User management module",
-    category: "Backend",
-    date: "Nov 29",
-    status: "done",
-    project: "Aptixon Website",
-  },
-  {
-    id: 11,
-    title: "Project creation flow",
-    category: "Frontend",
-    date: "Nov 28",
-    status: "done",
-    project: "Integrations",
-  },
-  {
-    id: 12,
-    title: "Database schema setup",
-    category: "Infrastructure",
-    date: "Nov 27",
-    status: "done",
-    project: "Mobile App",
-  },
+type RequirementsResponse = {
+  success: boolean;
+  message?: string;
+  data?: unknown;
+};
+
+type StatusUpdateResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    id?: unknown;
+    status?: unknown;
+    updatedAt?: unknown;
+  };
+};
+
+const requirementStatuses: RequirementStatus[] = [
+  "NEW",
+  "UNDER_REVIEW",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
 ];
 
 const columns: {
-  id: Status;
+  id: RequirementStatus;
   title: string;
   icon: typeof ListTodo;
   tone: string;
 }[] = [
-  { id: "todo", title: "To Do", icon: ListTodo, tone: "blue" },
-  { id: "progress", title: "In Progress", icon: Blocks, tone: "sky" },
-  { id: "review", title: "Review", icon: Clock3, tone: "amber" },
-  { id: "done", title: "Done", icon: CheckCircle2, tone: "green" },
+  { id: "NEW", title: "To Do", icon: ListTodo, tone: "blue" },
+  { id: "IN_PROGRESS", title: "In Progress", icon: Blocks, tone: "sky" },
+  { id: "UNDER_REVIEW", title: "Review", icon: Clock3, tone: "amber" },
+  { id: "COMPLETED", title: "Done", icon: CheckCircle2, tone: "green" },
+  { id: "CANCELLED", title: "Cancelled", icon: XCircle, tone: "red" },
 ];
 
-const projects = ["Aptixon Website", "Integrations", "Mobile App"];
+function isRequirementStatus(value: unknown): value is RequirementStatus {
+  return requirementStatuses.some((status) => status === value);
+}
+
+function isWebsiteRequirement(value: unknown): value is WebsiteRequirement {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const requirement = value as Record<string, unknown>;
+
+  return (
+    typeof requirement.id === "string" &&
+    typeof requirement.referenceNumber === "string" &&
+    typeof requirement.fullName === "string" &&
+    (typeof requirement.companyName === "string" ||
+      requirement.companyName === null) &&
+    typeof requirement.email === "string" &&
+    typeof requirement.phone === "string" &&
+    typeof requirement.websiteType === "string" &&
+    typeof requirement.budget === "string" &&
+    typeof requirement.timeline === "string" &&
+    isRequirementStatus(requirement.status) &&
+    typeof requirement.createdAt === "string" &&
+    typeof requirement.updatedAt === "string"
+  );
+}
+
+function getApiUrl() {
+  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
 
 export default function AdminTasksPage() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [selectedProject, setSelectedProject] = useState("All Projects");
+  const [requirements, setRequirements] = useState<WebsiteRequirement[]>([]);
   const [search, setSearch] = useState("");
-  const [projectMenu, setProjectMenu] = useState(false);
-  const [draggedId, setDraggedId] = useState<number | null>(null);
-  const [dropTarget, setDropTarget] = useState<Status | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newCategory, setNewCategory] = useState("Frontend");
-  const [newProject, setNewProject] = useState(projects[0]);
-  const [newDate, setNewDate] = useState("Dec 12");
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<RequirementStatus | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
-  const visibleTasks = useMemo(
-    () =>
-      tasks.filter(
-        (task) =>
-          (selectedProject === "All Projects" ||
-            task.project === selectedProject) &&
-          `${task.title} ${task.category} ${task.project}`
-            .toLowerCase()
-            .includes(search.toLowerCase()),
-      ),
-    [tasks, selectedProject, search],
-  );
+  const loadRequirements = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch(`${getApiUrl()}/api/v1/admin/quotes`, {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+
+      const result = (await response.json()) as RequirementsResponse;
+
+      if (response.status === 401) {
+        window.location.assign("/login");
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to load requirements.");
+      }
+
+      if (
+        !result.success ||
+        !Array.isArray(result.data) ||
+        !result.data.every(isWebsiteRequirement)
+      ) {
+        throw new Error(
+          result.message || "The backend returned invalid requirements data.",
+        );
+      }
+
+      setRequirements(result.data);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Unable to load requirements.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRequirements();
+  }, [loadRequirements]);
+
+  const visibleRequirements = useMemo(() => {
+    const query = search.trim().toLowerCase();
+
+    if (!query) {
+      return requirements;
+    }
+
+    return requirements.filter((requirement) =>
+      [
+        requirement.referenceNumber,
+        requirement.fullName,
+        requirement.companyName,
+        requirement.email,
+        requirement.phone,
+        requirement.websiteType,
+        requirement.status,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(query),
+    );
+  }, [requirements, search]);
 
   const counts = useMemo(
     () => ({
-      total: visibleTasks.length,
-      progress: visibleTasks.filter((t) => t.status === "progress").length,
-      review: visibleTasks.filter((t) => t.status === "review").length,
-      done: visibleTasks.filter((t) => t.status === "done").length,
+      total: requirements.length,
+      progress: requirements.filter(
+        (requirement) => requirement.status === "IN_PROGRESS",
+      ).length,
+      review: requirements.filter(
+        (requirement) => requirement.status === "UNDER_REVIEW",
+      ).length,
+      completed: requirements.filter(
+        (requirement) => requirement.status === "COMPLETED",
+      ).length,
     }),
-    [visibleTasks],
+    [requirements],
   );
 
   function notify(message: string) {
@@ -186,32 +224,83 @@ export default function AdminTasksPage() {
     window.setTimeout(() => setToast(""), 2600);
   }
 
-  function moveTask(id: number, status: Status) {
-    setTasks((current) =>
-      current.map((task) => (task.id === id ? { ...task, status } : task)),
-    );
+  async function moveRequirement(id: string, status: RequirementStatus) {
+    const requirement = requirements.find((item) => item.id === id);
+
+    if (!requirement || requirement.status === status || updatingId) {
+      return;
+    }
+
+    const previousStatus = requirement.status;
+    setUpdatingId(id);
+    setError("");
     setDraggedId(null);
     setDropTarget(null);
-    notify("Task status updated");
-  }
+    setRequirements((current) =>
+      current.map((item) => (item.id === id ? { ...item, status } : item)),
+    );
 
-  function addTask(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!newTitle.trim()) return;
-    setTasks((current) => [
-      {
-        id: Math.max(0, ...current.map((t) => t.id)) + 1,
-        title: newTitle.trim(),
-        category: newCategory,
-        date: newDate,
-        status: "todo",
-        project: newProject,
-      },
-      ...current,
-    ]);
-    setNewTitle("");
-    setModalOpen(false);
-    notify("New task added to To Do");
+    try {
+      const response = await fetch(
+        `${getApiUrl()}/api/v1/admin/quotes/${encodeURIComponent(id)}/status`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status }),
+        },
+      );
+
+      const result = (await response.json()) as StatusUpdateResponse;
+      const updatedRequirement = result.data;
+      const updatedStatus = updatedRequirement?.status;
+
+      if (response.status === 401) {
+        window.location.assign("/login");
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      if (
+        !response.ok ||
+        !result.success ||
+        !updatedRequirement ||
+        updatedRequirement.id !== id ||
+        !isRequirementStatus(updatedStatus)
+      ) {
+        throw new Error(result.message || "Unable to update requirement status.");
+      }
+
+      setRequirements((current) =>
+        current.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: updatedStatus,
+                updatedAt:
+                  typeof updatedRequirement.updatedAt === "string"
+                    ? updatedRequirement.updatedAt
+                    : item.updatedAt,
+              }
+            : item,
+        ),
+      );
+      notify("Requirement status updated");
+    } catch (updateError) {
+      setRequirements((current) =>
+        current.map((item) =>
+          item.id === id ? { ...item, status: previousStatus } : item,
+        ),
+      );
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Unable to update requirement status.",
+      );
+    } finally {
+      setUpdatingId(null);
+    }
   }
 
   return (
@@ -223,8 +312,8 @@ export default function AdminTasksPage() {
               <Blocks size={27} />
             </div>
             <div>
-              <h1>Tasks Available</h1>
-              <p>View, manage and move tasks across workflow.</p>
+              <h1>Website Requirements</h1>
+              <p>Review submitted requests and move them through the workflow.</p>
             </div>
             <span className="admin-only">
               <CrownIcon />
@@ -235,7 +324,7 @@ export default function AdminTasksPage() {
             <StatCard
               icon={<ClipboardList />}
               value={counts.total}
-              label="Total Tasks"
+              label="Total Requests"
               tone="stat-blue"
             />
             <StatCard
@@ -252,7 +341,7 @@ export default function AdminTasksPage() {
             />
             <StatCard
               icon={<CheckCircle2 />}
-              value={counts.done}
+              value={counts.completed}
               label="Completed"
               tone="stat-green"
             />
@@ -262,232 +351,142 @@ export default function AdminTasksPage() {
               <Search size={19} />
               <input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search tasks..."
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search reference, customer or service..."
               />
             </label>
-            <div className="project-select-wrap">
-              <button
-                className="select-button"
-                onClick={() => setProjectMenu(!projectMenu)}
-              >
-                <Folder size={18} />
-                <span>{selectedProject}</span>
-                <ChevronDown size={17} />
-              </button>
-              {projectMenu && (
-                <div className="dropdown">
-                  {["All Projects", ...projects].map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => {
-                        setSelectedProject(p);
-                        setProjectMenu(false);
-                      }}
-                    >
-                      {p}
-                      {selectedProject === p && <Check size={15} />}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
             <button
               className="primary-button"
-              onClick={() => setModalOpen(true)}
+              type="button"
+              onClick={() => void loadRequirements()}
+              disabled={isLoading || updatingId !== null}
             >
-              <Plus size={20} />
-              Add Task
+              <RefreshCw size={18} />
+              {isLoading ? "Loading..." : "Refresh"}
             </button>
           </div>
-          <div className="board-grid">
-            {columns.map((column) => {
-              const Icon = column.icon;
-              const columnTasks = visibleTasks.filter(
-                (task) => task.status === column.id,
-              );
-              return (
-                <section
-                  key={column.id}
-                  className={`board-column ${column.tone} ${
-                    dropTarget === column.id ? "is-over" : ""
-                  }`}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDropTarget(column.id);
-                  }}
-                  onDragLeave={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget as Node))
-                      setDropTarget(null);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const id = Number(e.dataTransfer.getData("text/plain"));
-                    if (id) moveTask(id, column.id);
-                  }}
-                >
-                  <div className="column-heading">
-                    <div className="column-title">
-                      <Icon size={21} />
-                      <strong>{column.title}</strong>
-                      <span className="count-bubble">{columnTasks.length}</span>
-                    </div>
-                    <button
-                      className="more-btn"
-                      aria-label={`${column.title} options`}
-                      onClick={() =>
-                        notify(`${column.title}: ${columnTasks.length} tasks`)
+
+          {error && (
+            <div className="board-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          {isLoading && requirements.length === 0 ? (
+            <div className="board-state" role="status">
+              Loading website requirements...
+            </div>
+          ) : (
+            <div className="board-grid">
+              {columns.map((column) => {
+                const Icon = column.icon;
+                const columnRequirements = visibleRequirements.filter(
+                  (requirement) => requirement.status === column.id,
+                );
+
+                return (
+                  <section
+                    key={column.id}
+                    className={`board-column ${column.tone} ${
+                      dropTarget === column.id ? "is-over" : ""
+                    }`}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      setDropTarget(column.id);
+                    }}
+                    onDragLeave={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                        setDropTarget(null);
                       }
-                    >
-                      <MoreHorizontal size={21} />
-                    </button>
-                  </div>
-                  <div className="task-list">
-                    {columnTasks.map((task) => (
-                      <article
-                        key={task.id}
-                        className={`task-card ${
-                          draggedId === task.id ? "dragging" : ""
-                        }`}
-                        draggable
-                        onDragStart={(e) => {
-                          setDraggedId(task.id);
-                          e.dataTransfer.setData("text/plain", String(task.id));
-                          e.dataTransfer.effectAllowed = "move";
-                        }}
-                        onDragEnd={() => {
-                          setDraggedId(null);
-                          setDropTarget(null);
-                        }}
-                      >
-                        <div className="task-accent" />
-                        <div className="task-content">
-                          <h3>{task.title}</h3>
-                          <div className="task-meta">
-                            <span className="category-chip">
-                              {categoryIcon(task.category)}
-                              {task.category}
-                            </span>
-                            <span className="date-label">
-                              <ClipboardList size={15} />
-                              {task.date}
-                            </span>
-                          </div>
-                        </div>
-                        <span className="drag-handle" title="Drag task">
-                          <Grip size={16} />
-                        </span>
-                      </article>
-                    ))}
-                  </div>
-                  {columnTasks.length === 0 && (
-                    <div className="empty-column">Drop a task here</div>
-                  )}
-                  <button
-                    className="add-column-task"
-                    onClick={() => {
-                      setNewProject(
-                        selectedProject === "All Projects"
-                          ? projects[0]
-                          : selectedProject,
-                      );
-                      setModalOpen(true);
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      const id = event.dataTransfer.getData("text/plain");
+
+                      if (id) {
+                        void moveRequirement(id, column.id);
+                      }
                     }}
                   >
-                    <Plus size={17} />
-                    Add Task
-                  </button>
-                </section>
-                  );
-                })}
-              </div>
+                    <div className="column-heading">
+                      <div className="column-title">
+                        <Icon size={21} />
+                        <strong>{column.title}</strong>
+                        <span className="count-bubble">
+                          {columnRequirements.length}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="task-list">
+                      {columnRequirements.map((requirement) => (
+                        <article
+                          key={requirement.id}
+                          className={`task-card ${
+                            draggedId === requirement.id ? "dragging" : ""
+                          } ${updatingId === requirement.id ? "updating" : ""}`}
+                          draggable={updatingId !== requirement.id}
+                          onDragStart={(event) => {
+                            setDraggedId(requirement.id);
+                            event.dataTransfer.setData(
+                              "text/plain",
+                              requirement.id,
+                            );
+                            event.dataTransfer.effectAllowed = "move";
+                          }}
+                          onDragEnd={() => {
+                            setDraggedId(null);
+                            setDropTarget(null);
+                          }}
+                        >
+                          <div className="task-accent" />
+                          <div className="task-content">
+                            <h3>{requirement.fullName}</h3>
+                            <span className="requirement-reference">
+                              {requirement.referenceNumber}
+                            </span>
+                            {requirement.companyName && (
+                              <span className="requirement-company">
+                                {requirement.companyName}
+                              </span>
+                            )}
+                            <div className="task-meta">
+                              <span className="category-chip">
+                                <Code2 size={14} />
+                                {requirement.websiteType}
+                              </span>
+                              <span className="date-label">
+                                <ClipboardList size={15} />
+                                {formatDate(requirement.createdAt)}
+                              </span>
+                            </div>
+                            <p className="requirement-email">
+                              {requirement.email}
+                            </p>
+                            <p className="requirement-estimate">
+                              {requirement.budget} · {requirement.timeline}
+                            </p>
+                          </div>
+                          <span className="drag-handle" title="Drag request">
+                            <Grip size={16} />
+                          </span>
+                        </article>
+                      ))}
+                    </div>
+                    {columnRequirements.length === 0 && (
+                      <div className="empty-column">
+                        {isLoading
+                          ? "Refreshing requirements..."
+                          : "No requirements in this stage"}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
         </section>
-
-        {modalOpen && (
-          <div
-            className="modal-backdrop"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setModalOpen(false);
-            }}
-          >
-            <form className="task-modal" onSubmit={addTask}>
-              <div className="modal-head">
-                <div>
-                  <span className="modal-kicker">TASK MANAGEMENT</span>
-                  <h2>Create new task</h2>
-                  <p>Add a task to the selected project.</p>
-                </div>
-                <button
-                  type="button"
-                  className="close-btn"
-                  onClick={() => setModalOpen(false)}
-                >
-                  <X size={20} />
-                </button>
-              </div>
-              <label>
-                Task name
-                <input
-                  autoFocus
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Build project dashboard"
-                />
-              </label>
-              <div className="form-row">
-                <label>
-                  Category
-                  <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                  >
-                    <option>Frontend</option>
-                    <option>Backend</option>
-                    <option>Infrastructure</option>
-                    <option>DevOps</option>
-                    <option>QA</option>
-                    <option>Design</option>
-                  </select>
-                </label>
-                <label>
-                  Due date
-                  <input
-                    value={newDate}
-                    onChange={(e) => setNewDate(e.target.value)}
-                    placeholder="Dec 12"
-                  />
-                </label>
-              </div>
-              <label>
-                Project
-                <select
-                  value={newProject}
-                  onChange={(e) => setNewProject(e.target.value)}
-                >
-                  {projects.map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </select>
-              </label>
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button className="primary-button" type="submit">
-                  <Plus size={17} />
-                  Create Task
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
         {toast && (
-          <div className="toast">
+          <div className="toast" role="status">
             <CheckCircle2 size={17} />
             {toast}
           </div>
@@ -497,21 +496,13 @@ export default function AdminTasksPage() {
   );
 }
 
-function categoryIcon(category: string) {
-  if (category === "Infrastructure") return <Layers size={14} />;
-  if (category === "DevOps") return <Cloud size={14} />;
-  if (category === "QA") return <CheckCircle2 size={14} />;
-  if (category === "Frontend") return <Monitor size={14} />;
-  return <Code2 size={14} />;
-}
-
 function StatCard({
   icon,
   value,
   label,
   tone,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   value: number;
   label: string;
   tone: string;

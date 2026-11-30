@@ -389,7 +389,7 @@ button {
 }
 .toolbar {
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) minmax(220px, 395px) 170px;
+  grid-template-columns: minmax(240px, 1fr) 170px;
   gap: 18px;
   margin-bottom: 27px;
   align-items: center;
@@ -484,8 +484,8 @@ button {
 }
 .board-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 13px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
   align-items: stretch;
 }
 .board-column {
@@ -508,6 +508,16 @@ button {
 }
 .board-column.green {
   background: #edfaf1;
+}
+.board-column.red {
+  background: #fff3f3;
+}
+.red .column-title svg {
+  color: #b4232f;
+}
+.red .count-bubble {
+  background: #ffe4e5;
+  color: #a3212a;
 }
 .board-column.is-over {
   border: 2px dashed #35c22a;
@@ -604,6 +614,9 @@ button {
 .green .task-accent {
   background: #16b34d;
 }
+.red .task-accent {
+  background: #c83d46;
+}
 .task-content {
   min-width: 0;
   flex: 1;
@@ -612,8 +625,40 @@ button {
   font-size: 13px;
   line-height: 1.35;
   font-weight: 700;
-  margin: 0 0 9px;
+  margin: 0 0 4px;
   color: #101d38;
+}
+.requirement-reference {
+  display: block;
+  margin-bottom: 5px;
+  color: #68758a;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.45px;
+  overflow-wrap: anywhere;
+}
+.requirement-company {
+  display: block;
+  margin-bottom: 8px;
+  color: #52627f;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.requirement-email,
+.requirement-estimate {
+  margin: 7px 0 0;
+  color: #52627f;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.requirement-estimate {
+  color: #243858;
+  font-weight: 600;
+}
+.task-card.updating {
+  opacity: 0.65;
+  cursor: wait;
 }
 .task-meta {
   display: flex;
@@ -682,6 +727,23 @@ button {
   text-align: center;
   font-size: 13px;
   margin-top: 5px;
+}
+.board-error,
+.board-state {
+  margin: 0 0 18px;
+  padding: 13px 15px;
+  border-radius: 11px;
+  font-size: 13px;
+}
+.board-error {
+  color: #9f2d35;
+  background: #fff2f2;
+  border: 1px solid #f2c9cc;
+}
+.board-state {
+  color: #52627f;
+  background: #fff;
+  border: 1px solid #dce5f0;
 }
 .modal-backdrop {
   position: fixed;
@@ -808,6 +870,7 @@ button {
   }
   .board-grid {
     gap: 9px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .board-column {
     padding-left: 8px;
@@ -828,7 +891,7 @@ button {
     margin-left: 2px;
   }
   .toolbar {
-    grid-template-columns: minmax(180px, 1fr) minmax(190px, 280px) 140px;
+    grid-template-columns: minmax(180px, 1fr) 140px;
     gap: 10px;
   }
 }
