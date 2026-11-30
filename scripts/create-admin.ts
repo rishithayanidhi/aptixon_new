@@ -1,54 +1,31 @@
 
-import bcrypt from "bcryptjs";
-import { UserRole } from "@prisma/client";
-
-import "dotenv/config";
+import { provisionConfiguredAdmin } from "../backend/src/modules/auth/admin-bootstrap";
 import prisma from "../backend/src/config/database";
 
 async function createAdmin() {
-  const email = "administrator@aptixon.com";
-  const password = process.env.ADMIN_PASSWORD;
+  const admin = await provisionConfiguredAdmin();
 
-  if (!password || password.length < 12 || password.length > 72) {
-    throw new Error(
-      "ADMIN_PASSWORD must contain between 12 and 72 characters."
-    );
+  if (!admin) {
+    throw new Error("ADMIN_EMAIL and ADMIN_PASSWORD must be configured.");
   }
 
-  const existingUser = await prisma.user.findUnique({
-    where: { email },
-  });
-
-  if (existingUser) {
-    throw new Error(
-      "This email already exists. No account was changed."
-    );
+  if (admin.created) {
+    console.log("Administrator account created successfully.");
+  } else if (admin.passwordChanged) {
+    console.log("Administrator password synchronized successfully.");
+  } else {
+    console.log("Administrator account is already configured.");
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
-
-  const admin = await prisma.user.create({
-    data: {
-      fullName: "Aptixon Administrator",
-      email,
-      passwordHash,
-      role: UserRole.ADMIN,
-      isActive: true,
-    },
-    select: {
-      id: true,
-      email: true,
-      role: true,
-    },
-  });
-
-  console.log("Administrator account created successfully.");
-  console.log(admin);
+  console.log({ email: admin.email, created: admin.created });
 }
 
 createAdmin()
   .catch((error) => {
-    console.error("Admin creation failed:", error.message);
+    console.error(
+      "Admin creation failed:",
+      error instanceof Error ? error.message : error,
+    );
     process.exitCode = 1;
   })
   .finally(async () => {

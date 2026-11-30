@@ -13,10 +13,39 @@ const envSchema = z
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
     DIRECT_URL: z.string().min(1, "DIRECT_URL is required"),
 
+    ADMIN_EMAIL: z
+      .string()
+      .trim()
+      .email("ADMIN_EMAIL must be a valid email address")
+      .max(255)
+      .transform((email) => email.toLowerCase())
+      .optional(),
+    ADMIN_PASSWORD: z
+      .string()
+      .min(12, "ADMIN_PASSWORD must contain at least 12 characters")
+      .max(72, "ADMIN_PASSWORD cannot exceed 72 characters")
+      .optional(),
+
     FRONTEND_URL: z.string().url().optional(),
   })
   .superRefine((data, ctx) => {
+    if (Boolean(data.ADMIN_EMAIL) !== Boolean(data.ADMIN_PASSWORD)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ADMIN_EMAIL"],
+        message: "ADMIN_EMAIL and ADMIN_PASSWORD must be configured together",
+      });
+    }
+
     if (data.NODE_ENV === "production") {
+      if (!data.ADMIN_EMAIL || !data.ADMIN_PASSWORD) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ADMIN_EMAIL"],
+          message: "ADMIN_EMAIL and ADMIN_PASSWORD are required in production",
+        });
+      }
+
       if (!data.FRONTEND_URL) {
         ctx.addIssue({
           code: "custom",

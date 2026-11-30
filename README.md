@@ -38,6 +38,19 @@ Before production, connect:
 
 Never use demo login or client-side role selection as an authorization boundary. Validate all permissions on the server. Do not store real Aadhaar numbers or documents in this demo.
 
+## Production admin account
+
+Configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` as private environment variables on
+the backend hosting service, alongside `DATABASE_URL` and `DIRECT_URL`. Both
+admin variables are required when `NODE_ENV=production`; the password must be
+12–72 characters. Never expose them with a `NEXT_PUBLIC_` prefix.
+
+On backend startup, the configured account is created if it does not exist.
+If it already exists as an active admin, its password is synchronized to
+`ADMIN_PASSWORD`; existing sessions are revoked when that password changes.
+The password is stored as a bcrypt hash in the database. If the account is
+deleted, it is recreated the next time the backend starts.
+
 ## Performance notes
 
 The public pages are mostly server-rendered; client components are limited to navigation and interactive forms. For production, use optimized local imagery, CDN caching, route-level loading states, database indexes, Redis, pagination, monitoring and load testing. The SRS targets FCP <= 2s on 4G, API p95 <= 500ms and 10,000 concurrent users; these targets require deployed infrastructure and testing.

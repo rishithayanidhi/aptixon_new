@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { CheckCircle2 } from "lucide-react";
 import { infotechQuoteOptions } from "@/lib/infotech-quote-options";
+import { INFOTECH_ROUTE } from "@/lib/auth";
 
 type Values = {
   fullName: string;
@@ -25,6 +28,14 @@ type Props = {
   onSubmit?: (values: Values) => Promise<void> | void;
 };
 
+type QuoteSubmitResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    referenceNumber?: string;
+  };
+};
+
 const initialValues: Values = {
   fullName: "",
   company: "",
@@ -46,6 +57,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
   const [values, setValues] = useState(initialValues);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [referenceNumber, setReferenceNumber] = useState<string | null>(null);
 
   function setField<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -86,7 +98,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         body: JSON.stringify(values),
       });
 
-      const result = await response.json();
+      const result = (await response.json()) as QuoteSubmitResponse;
 
       if (!response.ok || !result.success) {
         throw new Error(
@@ -94,11 +106,14 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         );
       }
 
-      setMessage(
-        `Your requirements were submitted successfully! Your reference number is ${result.data.referenceNumber}`,
-      );
+      if (!result.data?.referenceNumber) {
+        throw new Error(
+          "Your requirements were submitted, but we couldn't retrieve the reference number. Please contact Aptixon Infotech.",
+        );
+      }
 
       setValues(initialValues);
+      setReferenceNumber(result.data.referenceNumber);
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -279,11 +294,116 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         .wq-message {
           margin: 18px 0;
           padding: 13px 15px;
-          color: #187d5e;
-          background: #effaf4;
-          border: 1px solid #ccebdc;
+          color: #9f2d35;
+          background: #fff2f2;
+          border: 1px solid #f2c9cc;
           border-radius: 11px;
           font-size: 13px;
+        }
+        .wq-success-card {
+          max-width: 760px;
+          margin: 0 auto;
+          padding: 40px;
+          background: #fff;
+          border: 1px solid #dce6f2;
+          border-radius: 24px;
+          box-shadow: 0 22px 60px #102a5618;
+          text-align: center;
+        }
+        .wq-success-icon {
+          display: grid;
+          width: 58px;
+          height: 58px;
+          margin: 0 auto 18px;
+          place-items: center;
+          color: #168b70;
+          background: #effaf4;
+          border-radius: 50%;
+        }
+        .wq-success-card h2 {
+          margin: 8px 0;
+          color: var(--navy);
+          font-size: clamp(22px, 4vw, 30px);
+        }
+        .wq-success-copy {
+          max-width: 540px;
+          margin: 0 auto;
+          color: #64748b;
+          font-size: 14px;
+          line-height: 1.7;
+        }
+        .wq-reference {
+          margin: 26px auto;
+          padding: 16px;
+          color: #354762;
+          background: #f4f8fc;
+          border: 1px dashed #b8cadd;
+          border-radius: 13px;
+        }
+        .wq-reference span {
+          display: block;
+          margin-bottom: 5px;
+          color: #64748b;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+        }
+        .wq-reference strong {
+          color: var(--navy);
+          font-size: 20px;
+          letter-spacing: 0.6px;
+          overflow-wrap: anywhere;
+        }
+        .wq-next-steps {
+          max-width: 520px;
+          margin: 0 auto;
+          color: #40516b;
+          text-align: left;
+        }
+        .wq-next-steps h3 {
+          margin: 0 0 10px;
+          color: var(--navy);
+          font-size: 15px;
+        }
+        .wq-next-steps ul {
+          display: grid;
+          gap: 9px;
+          margin: 0;
+          padding-left: 20px;
+          font-size: 13px;
+          line-height: 1.6;
+        }
+        .wq-success-actions {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 12px;
+          margin-top: 28px;
+        }
+        .wq-success-actions button,
+        .wq-success-actions a {
+          display: inline-flex;
+          min-height: 44px;
+          align-items: center;
+          justify-content: center;
+          padding: 0 18px;
+          border-radius: 11px;
+          font: inherit;
+          font-size: 13px;
+          font-weight: 700;
+          text-decoration: none;
+          cursor: pointer;
+        }
+        .wq-success-actions button {
+          color: #fff;
+          background: linear-gradient(100deg, #126c9a, #168b70);
+          border: 0;
+        }
+        .wq-success-actions a {
+          color: var(--navy);
+          background: #fff;
+          border: 1px solid #d3deeb;
         }
         .wq-submit {
           margin-top: 20px;
@@ -330,6 +450,50 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         }
       `}</style>
 
+      {referenceNumber ? (
+        <section
+          className="wq-success-card"
+          role="status"
+          aria-live="polite"
+          aria-labelledby="wq-success-title"
+        >
+          <div className="wq-success-icon" aria-hidden="true">
+            <CheckCircle2 size={32} />
+          </div>
+          <span className="wq-kicker">Aptixon Infotech</span>
+          <h2 id="wq-success-title">
+            Thank you for registering your requirements!
+          </h2>
+          <p className="wq-success-copy">
+            Your website project request has been received. Our team will review
+            the details and contact you using the information you provided.
+          </p>
+          <div className="wq-reference">
+            <span>Your reference number</span>
+            <strong>{referenceNumber}</strong>
+          </div>
+          <div className="wq-next-steps">
+            <h3>What happens next?</h3>
+            <ul>
+              <li>Our team will review your project requirements.</li>
+              <li>We may contact you by email or phone to clarify details.</li>
+              <li>Keep your reference number for any follow-up.</li>
+            </ul>
+          </div>
+          <div className="wq-success-actions">
+            <button
+              type="button"
+              onClick={() => {
+                setReferenceNumber(null);
+                setMessage("");
+              }}
+            >
+              Submit another requirement
+            </button>
+            <Link href={INFOTECH_ROUTE}>Back to Infotech</Link>
+          </div>
+        </section>
+      ) : (
       <form className="wq-card" onSubmit={handleSubmit}>
         <header className="wq-head">
           <span className="wq-kicker">Aptixon Infotech</span>
@@ -499,7 +663,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         </section>
 
         {message && (
-          <div className="wq-message" role="status" aria-live="polite">
+          <div className="wq-message" role="alert">
             {message}
           </div>
         )}
@@ -507,6 +671,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
           {busy ? "Submitting..." : "Submit requirements →"}
         </button>
       </form>
+      )}
     </section>
   );
 }
