@@ -26,11 +26,7 @@ export default function AboutPage() {
               We work across technology solutions, sporting opportunities and
               event experiences—connecting ideas, people and execution.
             </p>
-            <p>
-              Our approach is grounded in collaboration, practical
-              problem-solving and a commitment to delivering experiences and
-              solutions that make a difference.
-            </p>
+            
           </div>
           <span className="about-visual">
             <img
