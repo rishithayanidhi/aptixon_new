@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
+import { getApiUrl } from "@/lib/api-url";
 import AdminTasksPage from "./admin-tasks-page";
 
 interface CurrentUserResponse {
@@ -26,8 +27,7 @@ export default function AdminKanbanPage() {
 
     async function verifyAdminSession() {
       try {
-        const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+        const apiUrl = getApiUrl();
 
         const response = await fetch(`${apiUrl}/api/v1/auth/me`, {
           method: "GET",

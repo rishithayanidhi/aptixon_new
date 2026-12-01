@@ -8,7 +8,7 @@ const envSchema = z
       .enum(["development", "production", "test"])
       .default("development"),
 
-    PORT: z.coerce.number().int().positive().default(5000),
+    PORT: z.coerce.number().int().positive().default(5002),
 
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
     DIRECT_URL: z.string().min(1, "DIRECT_URL is required"),
@@ -26,9 +26,38 @@ const envSchema = z
       .max(72, "ADMIN_PASSWORD cannot exceed 72 characters")
       .optional(),
 
-    FRONTEND_URL: z.string().url().optional(),
+    FRONTEND_URL: z.string().url(),
+
+    SMTP_HOST: z.string().trim().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().optional(),
+    SMTP_SECURE: z.enum(["true", "false"]).default("false").transform(
+      (value) => value === "true",
+    ),
+    SMTP_USER: z.string().trim().min(1).optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
+    SMTP_FROM: z.string().trim().email().optional(),
   })
   .superRefine((data, ctx) => {
+    const smtpSettings = [
+      data.SMTP_HOST,
+      data.SMTP_PORT,
+      data.SMTP_USER,
+      data.SMTP_PASSWORD,
+      data.SMTP_FROM,
+    ];
+
+    if (
+      smtpSettings.some((setting) => setting !== undefined) &&
+      smtpSettings.some((setting) => setting === undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SMTP_HOST"],
+        message:
+          "SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM must be configured together",
+      });
+    }
+
     if (Boolean(data.ADMIN_EMAIL) !== Boolean(data.ADMIN_PASSWORD)) {
       ctx.addIssue({
         code: "custom",
@@ -44,15 +73,6 @@ const envSchema = z
           path: ["ADMIN_EMAIL"],
           message: "ADMIN_EMAIL and ADMIN_PASSWORD are required in production",
         });
-      }
-
-      if (!data.FRONTEND_URL) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["FRONTEND_URL"],
-          message: "FRONTEND_URL is required in production",
-        });
-        return;
       }
 
       const frontend = new URL(data.FRONTEND_URL);
@@ -86,8 +106,4 @@ if (!parsedEnv.success) {
   process.exit(1);
 }
 
-export const env = {
-  ...parsedEnv.data,
-  FRONTEND_URL:
-    parsedEnv.data.FRONTEND_URL ?? "http://localhost:3000",
-};
+export const env = parsedEnv.data;

@@ -15,6 +15,7 @@ import {
   INFOTECH_ROUTE,
   INFOTECH_USER_DASHBOARD_ROUTE,
 } from "@/lib/auth";
+import { getApiUrl } from "@/lib/api-url";
 
 interface AuthUser {
   id: string;
@@ -44,8 +45,7 @@ const businessLinks = [
 ];
 
 async function requestLogout() {
-  const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+  const apiUrl = getApiUrl();
 
   const response = await fetch(`${apiUrl}/api/v1/auth/logout`, {
     method: "POST",
@@ -98,8 +98,7 @@ export function Navigation() {
       setLogoutError("");
 
       try {
-        const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+        const apiUrl = getApiUrl();
 
         const response = await fetch(`${apiUrl}/api/v1/auth/me`, {
           method: "GET",

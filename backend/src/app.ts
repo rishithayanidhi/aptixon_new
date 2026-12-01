@@ -5,6 +5,7 @@ import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
 import quoteRoutes from "./modules/quote/quote.route";
+import contactRoutes from "./modules/contact/contact.route";
 import authRoutes from "./modules/auth/auth.route";
 import adminRoutes from "./modules/admin/admin.route";
 
@@ -27,11 +28,7 @@ app.get("/", (_req, res) => {
 
 app.use(helmet());
 
-const allowedOrigins = [
-  "http://localhost:3000",
-  "http://localhost:3001",
-  env.FRONTEND_URL,
-];
+const allowedOrigins = [env.FRONTEND_URL];
 
 app.use(
   cors({
@@ -55,6 +52,7 @@ app.use("/api", apiRateLimiter);
 
 // API routes
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/contact", contactRoutes);
 app.use("/api/v1/quotes", quoteRoutes);
 app.use("/api/v1/admin", adminRoutes);
 

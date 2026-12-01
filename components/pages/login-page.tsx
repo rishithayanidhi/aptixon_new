@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
+import { getApiUrl } from "@/lib/api-url";
 interface AuthResponse {
   success: boolean;
   message: string;
@@ -75,7 +76,7 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+      const apiUrl = getApiUrl();
 
       const endpoint = isRegisterMode
         ? "/api/v1/auth/register"

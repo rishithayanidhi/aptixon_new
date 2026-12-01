@@ -29,12 +29,7 @@ function isTrustedOrigin(req: Request): boolean {
     return false;
   }
 
-  const allowedOrigins = [
-    env.FRONTEND_URL,
-    ...(env.NODE_ENV === "development"
-      ? ["http://localhost:3000"]
-      : []),
-  ];
+  const allowedOrigins = [env.FRONTEND_URL];
 
   return allowedOrigins.includes(origin);
 }

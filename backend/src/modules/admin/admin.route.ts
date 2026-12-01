@@ -38,12 +38,7 @@ const validateQuoteId: RequestHandler = (req, res, next) => {
 const requireTrustedOrigin: RequestHandler = (req, res, next) => {
   const origin = req.get("origin");
 
-  const allowedOrigins = [
-    env.FRONTEND_URL,
-    ...(env.NODE_ENV === "development"
-      ? ["http://localhost:3000"]
-      : []),
-  ];
+  const allowedOrigins = [env.FRONTEND_URL];
 
   if (!origin || !allowedOrigins.includes(origin)) {
     return res.status(403).json({

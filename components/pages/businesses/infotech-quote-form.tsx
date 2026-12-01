@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
+import { getApiUrl } from "@/lib/api-url";
 import { infotechQuoteOptions } from "@/lib/infotech-quote-options";
 import { INFOTECH_ROUTE } from "@/lib/auth";
 
@@ -84,11 +85,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
     try {
       setBusy(true);
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-
-      if (!apiUrl) {
-        throw new Error("Backend API URL is not configured.");
-      }
+      const apiUrl = getApiUrl();
 
       const response = await fetch(`${apiUrl}/api/v1/quotes`, {
         method: "POST",

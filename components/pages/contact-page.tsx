@@ -1,8 +1,59 @@
 "use client";
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { Mail, MapPin, Phone } from "lucide-react";
+import { getApiUrl } from "@/lib/api-url";
+
+type ContactResponse = {
+  success: boolean;
+  message?: string;
+};
+
 export default function ContactPage() {
   const [sent, setSent] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSending(true);
+    setError("");
+
+    const formData = new FormData(event.currentTarget);
+    const payload = {
+      fullName: String(formData.get("fullName") ?? ""),
+      email: String(formData.get("email") ?? ""),
+      enquiryType: String(formData.get("enquiryType") ?? ""),
+      subject: String(formData.get("subject") ?? ""),
+      message: String(formData.get("message") ?? ""),
+    };
+
+    try {
+      const apiUrl = getApiUrl();
+      const response = await fetch(`${apiUrl}/api/v1/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = (await response.json()) as ContactResponse;
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to send your enquiry.");
+      }
+
+      setSent(true);
+    } catch (submitError) {
+      console.error("Contact form submission failed:", submitError);
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "Unable to send your enquiry. Please try again.",
+      );
+    } finally {
+      setIsSending(false);
+    }
+  }
+
   return (
     <main className="contact-page">
       <section className="page-hero contact-hero">
@@ -68,40 +119,79 @@ export default function ContactPage() {
           </div>
           <form
             className="form-card contact-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSent(true);
-            }}
+            onSubmit={handleSubmit}
+            aria-busy={isSending}
           >
             <h2>Send an enquiry</h2>
             {sent ? (
               <div className="success">
-                Thank you. Your enquiry has been recorded in this frontend demo.
+                Thank you. Your enquiry has been sent to the appropriate team.
               </div>
             ) : (
               <>
                 <label>
                   Name
-                  <input required placeholder="Your name" />
+                  <input
+                    name="fullName"
+                    required
+                    maxLength={150}
+                    placeholder="Your name"
+                  />
                 </label>
                 <label>
                   Email
-                  <input required type="email" placeholder="Email address" />
+                  <input
+                    name="email"
+                    required
+                    type="email"
+                    maxLength={255}
+                    placeholder="Email address"
+                  />
                 </label>
                 <label>
-                  Query to work on
-                  <select>
-                    <option>General enquiry</option>
-                    <option>Aptixon Infotech</option>
-                    <option>Aptixon Sports &amp; Games</option>
-                    <option>Aptixon Eventra</option>
+                  Enquiry type
+                  <select name="enquiryType" required defaultValue="general_enquiry">
+                    <option value="general_enquiry">General enquiry</option>
+                    <option value="technology_services">
+                      Technology &amp; services
+                    </option>
+                    <option value="sports_games">
+                      Sports &amp; games
+                    </option>
+                    <option value="eventra">Eventra</option>
                   </select>
                 </label>
                 <label>
-                  Message
-                  <textarea required rows={5} placeholder="How can we help?" />
+                  Subject
+                  <input
+                    name="subject"
+                    required
+                    maxLength={180}
+                    placeholder="Subject"
+                  />
                 </label>
-                <button className="btn btn-green">Send message</button>
+                <label>
+                  Message
+                  <textarea
+                    name="message"
+                    required
+                    maxLength={5000}
+                    rows={5}
+                    placeholder="How can we help?"
+                  />
+                </label>
+                {error && (
+                  <p className="formMessage" role="alert">
+                    {error}
+                  </p>
+                )}
+                <button
+                  className="btn btn-green"
+                  type="submit"
+                  disabled={isSending}
+                >
+                  {isSending ? "Sending..." : "Send message"}
+                </button>
               </>
             )}
           </form>

@@ -6,13 +6,31 @@ A responsive Next.js App Router implementation based on the supplied Aptixon hom
 
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:3000
+Open the frontend URL configured by `FRONTEND_URL`.
 
+Start the API in a second terminal with `npm run backend:dev`. Configure
+`FRONTEND_URL` and `NEXT_PUBLIC_API_URL` in `.env`; the backend requires
+`DATABASE_URL` and `DIRECT_URL` as well. The frontend API URL is exposed to
+the browser and must contain no credentials.
+
+The contact form submits through the backend and sends enquiries by SMTP.
 The Infotech quote form is currently a client-side UI; connect its `onSubmit`
 callback to a backend before using it to receive quote requests.
+
+Configure these private backend environment variables to enable contact email:
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` (`true` for implicit TLS, otherwise
+`false`), `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` (a verified sender
+address). Never expose SMTP credentials with a `NEXT_PUBLIC_` prefix.
+
+Contact enquiries route to `infotech@aptixon.com` for Technology & Services
+and to `administrator@aptixon.com` for Sports & Games and Eventra. Sports and
+Eventra subjects are prefixed with `Sports Enquiry -` and `Event Enquiry -`,
+respectively. General enquiries go to the administrator with the entered
+subject unchanged.
 
 ## Routes
 
@@ -29,7 +47,7 @@ Before production, connect:
 
 - PostgreSQL data models and migrations
 - Server-side authentication, Argon2/bcrypt password hashing, JWT/session cookies, CSRF protection and rate limiting
-- SMS/OTP provider (MSG91/Twilio), transactional email (SES/SendGrid)
+- SMS/OTP provider (MSG91/Twilio), transactional email provider for other flows
 - Secure private object storage for KYC and receipt uploads
 - Aadhaar verification and face-match providers
 - RBAC middleware and audit logs
