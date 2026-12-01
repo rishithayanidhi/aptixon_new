@@ -10,6 +10,7 @@
 # Production
 /build
 /dist
+/backend/src/generated/prisma/
 
 # Environment variables
 .env

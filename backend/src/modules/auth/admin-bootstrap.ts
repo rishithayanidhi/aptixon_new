@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { UserRole } from "@prisma/client";
+import { UserRole } from "../../generated/prisma/client";
 
 import prisma from "../../config/database";
 import { env } from "../../config/env";

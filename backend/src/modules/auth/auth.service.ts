@@ -1,7 +1,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { UserRole } from "@prisma/client";
+import { UserRole } from "../../generated/prisma/client";
 
 import prisma from "../../config/database";
 import type { AuthenticatedUser } from "./auth.types";
