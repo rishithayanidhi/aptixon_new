@@ -92,9 +92,9 @@ export default function ContactPage() {
                   Query to work on
                   <select>
                     <option>General enquiry</option>
-                    <option>aptixon infotech</option>
-                    <option>aptixon sports &amp; games</option>
-                    <option>aptixon eventra</option>
+                    <option>Aptixon Infotech</option>
+                    <option>Aptixon Sports &amp; Games</option>
+                    <option>Aptixon Eventra</option>
                   </select>
                 </label>
                 <label>

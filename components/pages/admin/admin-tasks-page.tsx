@@ -465,8 +465,38 @@ export default function AdminTasksPage() {
                             <p className="requirement-estimate">
                               {requirement.budget} · {requirement.timeline}
                             </p>
+                            <label className="task-status-control">
+                              <span>Move to</span>
+                              <select
+                                aria-label={`Move ${requirement.referenceNumber} to status`}
+                                value={requirement.status}
+                                disabled={updatingId !== null}
+                                onChange={(event) => {
+                                  const status = event.currentTarget.value;
+                                  if (isRequirementStatus(status)) {
+                                    void moveRequirement(
+                                      requirement.id,
+                                      status,
+                                    );
+                                  }
+                                }}
+                              >
+                                {columns.map((statusColumn) => (
+                                  <option
+                                    key={statusColumn.id}
+                                    value={statusColumn.id}
+                                  >
+                                    {statusColumn.title}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
                           </div>
-                          <span className="drag-handle" title="Drag request">
+                          <span
+                            className="drag-handle"
+                            title="Drag request"
+                            aria-hidden="true"
+                          >
                             <Grip size={16} />
                           </span>
                         </article>

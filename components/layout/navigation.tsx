@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Mail,
@@ -65,6 +65,7 @@ export function Navigation() {
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
 
   const pathname = usePathname();
 
@@ -165,6 +166,51 @@ export function Navigation() {
     setLogoutError("");
   }, [pathname]);
 
+  useEffect(() => {
+    if (!open) return;
+
+    const mobileQuery = window.matchMedia("(max-width: 760px)");
+    if (!mobileQuery.matches) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setBusinessMenuOpen(false);
+        menuToggleRef.current?.focus();
+      }
+    }
+
+    function handleViewportChange(event: MediaQueryListEvent) {
+      if (!event.matches) setOpen(false);
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    mobileQuery.addEventListener("change", handleViewportChange);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      mobileQuery.removeEventListener("change", handleViewportChange);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!businessMenuOpen && !accountMenuOpen) return;
+
+    function handleSubmenuKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setBusinessMenuOpen(false);
+        setAccountMenuOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleSubmenuKeyDown);
+    return () => window.removeEventListener("keydown", handleSubmenuKeyDown);
+  }, [businessMenuOpen, accountMenuOpen]);
+
   async function handleLogout() {
     setIsLoggingOut(true);
     setLogoutError("");
@@ -199,34 +245,66 @@ export function Navigation() {
         <div className="brand-divider" />
 
         <button
+          ref={menuToggleRef}
           className="mobile-toggle"
-          onClick={() => setOpen(!open)}
-          aria-label="Toggle menu"
+          onClick={() => setOpen((current) => !current)}
+          aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+          aria-controls="site-navigation"
           aria-expanded={open}
         >
           {open ? <X /> : <Menu />}
         </button>
 
-        <nav className={open ? "nav-links open" : "nav-links"}>
+        <nav
+          id="site-navigation"
+          aria-label="Main navigation"
+          className={open ? "nav-links open" : "nav-links"}
+        >
           {links.map(([name, href]) =>
             name === "Our Businesses" ? (
               <div
                 className={`nav-dropdown ${businessMenuOpen ? "open" : "closed"}`}
                 key={href}
-                onMouseEnter={() => setBusinessMenuOpen(true)}
-                onMouseLeave={() => setBusinessMenuOpen(false)}
+                onPointerEnter={(event) => {
+                  if (
+                    event.pointerType === "mouse" &&
+                    window.matchMedia("(min-width: 761px)").matches
+                  ) {
+                    setBusinessMenuOpen(true);
+                  }
+                }}
+                onPointerLeave={(event) => {
+                  if (
+                    event.pointerType === "mouse" &&
+                    window.matchMedia("(min-width: 761px)").matches
+                  ) {
+                    setBusinessMenuOpen(false);
+                  }
+                }}
               >
                 <button
                   type="button"
                   className={isActive("/businesses") ? "active" : undefined}
+                  aria-controls="business-submenu"
                   aria-expanded={businessMenuOpen}
-                  onClick={() => setBusinessMenuOpen((current) => !current)}
+                  onClick={(event) => {
+                    if (
+                      event.detail > 0 &&
+                      window.matchMedia(
+                        "(min-width: 761px) and (hover: hover) and (pointer: fine)",
+                      ).matches
+                    ) {
+                      setBusinessMenuOpen(true);
+                    } else {
+                      setBusinessMenuOpen((current) => !current);
+                    }
+                  }}
                 >
                   {name}
                   <ChevronDown size={14} />
                 </button>
 
-                <div className="nav-dropdown-menu">
+                <div className="nav-dropdown-menu" id="business-submenu">
                   {businessLinks.map(([businessName, businessHref]) => (
                     <Link
                       key={businessHref}
@@ -277,20 +355,49 @@ export function Navigation() {
               (isEmployeePortal && user.role === "USER")) && (
               <div
                 className={`nav-dropdown ${accountMenuOpen ? "open" : "closed"}`}
-                onMouseEnter={() => setAccountMenuOpen(true)}
-                onMouseLeave={() => setAccountMenuOpen(false)}
+                onPointerEnter={(event) => {
+                  if (
+                    event.pointerType === "mouse" &&
+                    window.matchMedia("(min-width: 761px)").matches
+                  ) {
+                    setAccountMenuOpen(true);
+                  }
+                }}
+                onPointerLeave={(event) => {
+                  if (
+                    event.pointerType === "mouse" &&
+                    window.matchMedia("(min-width: 761px)").matches
+                  ) {
+                    setAccountMenuOpen(false);
+                  }
+                }}
               >
                 <button
                   type="button"
                   className={`portal-nav-trigger${accountMenuOpen ? " active" : ""}`}
+                  aria-controls="account-menu"
                   aria-expanded={accountMenuOpen}
-                  onClick={() => setAccountMenuOpen(true)}
+                  onClick={(event) => {
+                    if (
+                      event.detail > 0 &&
+                      window.matchMedia(
+                        "(min-width: 761px) and (hover: hover) and (pointer: fine)",
+                      ).matches
+                    ) {
+                      setAccountMenuOpen(true);
+                    } else {
+                      setAccountMenuOpen((current) => !current);
+                    }
+                  }}
                 >
                   {user.role === "ADMIN" ? "Admin" : "User"}
                   <ChevronDown size={14} />
                 </button>
 
-                <div className="nav-dropdown-menu portal-nav-menu">
+                <div
+                  className="nav-dropdown-menu portal-nav-menu"
+                  id="account-menu"
+                >
                   <div className="portal-nav-details">
                     <strong>{user.fullName}</strong>
                     <span>{user.email}</span>
@@ -329,6 +436,18 @@ export function Navigation() {
 
         </div>
       </div>
+      {open && (
+        <button
+          type="button"
+          className="mobile-nav-backdrop"
+          aria-hidden="true"
+          tabIndex={-1}
+          onClick={() => {
+            setOpen(false);
+            setBusinessMenuOpen(false);
+          }}
+        />
+      )}
     </header>
   );
 }

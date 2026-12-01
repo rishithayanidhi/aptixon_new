@@ -656,6 +656,23 @@ button {
   color: #243858;
   font-weight: 600;
 }
+.task-status-control {
+  display: grid;
+  gap: 5px;
+  margin-top: 11px;
+  color: #52627f;
+  font-size: 11px;
+  font-weight: 700;
+}
+.task-status-control select {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  color: #17233a;
+  background: #fff;
+  border: 1px solid #cbd8eb;
+  border-radius: 9px;
+}
 .task-card.updating {
   opacity: 0.65;
   cursor: wait;
@@ -1057,11 +1074,18 @@ button {
     padding: 0 9px;
   }
   .board-grid {
-    grid-template-columns: 1fr;
-    gap: 11px;
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 2px 2px 12px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
   }
   .board-column {
-    min-height: 230px;
+    flex: 0 0 min(88%, 360px);
+    min-height: 300px;
+    scroll-snap-align: start;
   }
   .task-meta {
     flex-direction: row;
@@ -1069,6 +1093,9 @@ button {
   }
   .task-content h3 {
     font-size: 13px;
+  }
+  .drag-handle {
+    display: none;
   }
   .module-grid {
     grid-template-columns: 1fr;
@@ -1082,4 +1109,14 @@ button {
   .task-modal {
     padding: 19px;
   }
-}}
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-grid {
+    scroll-snap-type: none;
+  }
+  .board-column,
+  .task-card {
+    transition: none;
+  }
+}
+}
