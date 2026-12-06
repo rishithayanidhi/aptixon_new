@@ -854,24 +854,34 @@ button {
   color: #53627c;
   font-weight: 600;
 }
+
 .toast {
   position: fixed;
-  right: 25px;
+  left: 25px;
   bottom: 25px;
-  background: #174723;
-  color: white;
+  right: auto;
+  top: auto;
+  width: fit-content;
+  background-color: white;
+  max-width: calc(100vw - 50px);
+  color: #000000;;
   padding: 13px 17px;
   border-radius: 11px;
   display: flex;
+  border: 1px solid #e5e7eb;
   align-items: center;
   gap: 9px;
   box-shadow: 0 10px 30px #00183c35;
   z-index: 70;
   font-size: 13px;
 }
+
 .toast svg {
-  color: #63dfa0;
+  color: #02702b;
+  flex-shrink: 0;
 }
+
+
 @media (max-width: 1150px) {
   .sidebar {
     width: 225px;

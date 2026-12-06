@@ -4,6 +4,7 @@ import "./admin-tasks-page.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { getApiUrl } from "@/lib/api-url";
+
 import {
   Blocks,
   CheckCircle2,
@@ -218,7 +219,7 @@ export default function AdminTasksPage() {
 
   function notify(message: string) {
     setToast(message);
-    window.setTimeout(() => setToast(""), 2600);
+    window.setTimeout(() => setToast(""), 10000);
   }
 
   async function moveRequirement(id: string, status: RequirementStatus) {

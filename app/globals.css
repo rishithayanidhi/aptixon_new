@@ -6621,41 +6621,6 @@ svg {
   position: relative;
 }
 
-.nav-account .nav-login-link {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: inherit;
-  font-family: "Manrope", sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-  transition: color 180ms ease;
-}
-
-.nav-account .nav-login-link::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: -9px;
-  left: 0;
-  height: 2px;
-  background: var(--green);
-  border-radius: 999px;
-  transform: scaleX(0);
-  transform-origin: center;
-  transition: transform 180ms ease;
-}
-
-.nav-account .nav-login-link:hover {
-  color: var(--green-dark);
-}
-
-.nav-account .nav-login-link:hover::after {
-  transform: scaleX(1);
-}
-
 @media (max-width: 768px) {
   .nav-account {
     width: auto;

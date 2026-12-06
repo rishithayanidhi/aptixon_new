@@ -336,14 +336,13 @@ export function Navigation() {
 
         {/* Top-right action */}
         <div className="nav-account">
-          {!isInfotechPage && !isPortal && (
+          {!isPortal && (!isInfotechPage || !authChecked || !user) && (
             <Link
-              className="btn btn-green nav-cta"
-              href="/contact"
+              className="btn btn-green nav-login-link"
+              href={INFOTECH_LOGIN_HREF}
               prefetch={false}
             >
-              <Mail size={17} />
-              Get in Touch
+              Login
             </Link>
           )}
 
@@ -422,16 +421,6 @@ export function Navigation() {
                 </div>
               </div>
             )}
-
-          {isInfotechPage && authChecked && !user && (
-            <Link
-              className="nav-login-link"
-              href={INFOTECH_LOGIN_HREF}
-              prefetch={false}
-            >
-              Login
-            </Link>
-          )}
 
         </div>
       </div>
