@@ -605,6 +605,75 @@ button {
   gap: 10px;
   font-size: 14px;
 }
+.admin-workspace-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 4px 0 22px;
+  padding: 16px 20px;
+  border: 1px solid #e1e9e2;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #fff 0%, #fbfefb 100%);
+  box-shadow: 0 5px 18px #06173508;
+}
+.admin-workspace-header .page-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+.admin-workspace-header .page-heading > div:nth-child(2) {
+  min-width: 0;
+}
+.workspace-eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: #20892d;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.admin-workspace-header .page-heading h1 {
+  font-size: 25px;
+}
+.venture-nav {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 6px;
+  margin: 0;
+  padding: 5px;
+  overflow-x: auto;
+  border: 1px solid #e2e9f3;
+  border-radius: 13px;
+  background: #f0f4f8;
+  scrollbar-width: thin;
+}
+.venture-nav a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 9px;
+  color: #52627f;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.venture-nav a:hover {
+  color: #20892d;
+  background: #ffffffa6;
+}
+.venture-nav a.active {
+  color: #176f22;
+  background: #fff;
+  box-shadow: 0 1px 4px #06173514;
+}
 .avatar-admin {
   height: 40px;
   width: 40px;
@@ -641,21 +710,6 @@ button {
   margin: 0;
   color: #52627f;
   font-size: 15px;
-}
-.admin-only {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #eaf8eb;
-  color: #20892d;
-  padding: 9px 15px;
-  border-radius: 11px;
-  font-size: 14px;
-  font-weight: 700;
-  margin-left: 9px;
-}
-.crown-small {
-  font-size: 18px;
 }
 .stats-grid {
   display: grid;
@@ -910,6 +964,12 @@ button {
   flex-direction: column;
   gap: 8px;
   flex: 1;
+}
+.task-card-wrap {
+  position: relative;
+}
+.task-card-view-details {
+  display: none;
 }
 .task-card {
   position: relative;
@@ -1286,6 +1346,15 @@ button {
 }
 
 @media (max-width: 1150px) {
+  .admin-workspace-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+  }
+  .venture-nav {
+    width: 100%;
+  }
   .task-details-pane {
     width: 360px;
     flex-basis: 360px;
@@ -1327,6 +1396,60 @@ button {
   }
 }
 @media (max-width: 850px) {
+  .task-details-body {
+    padding: 16px 14px 22px;
+  }
+  .task-detail-section,
+  .task-history-section {
+    min-width: 0;
+  }
+  .task-detail-field {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 8px;
+  }
+  .task-detail-field strong,
+  .task-detail-field a {
+    max-width: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .task-detail-field.detail-field-block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .task-detail-status {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .task-card {
+    padding-bottom: 48px;
+  }
+  .task-card:hover {
+    transform: none;
+  }
+  .task-card-view-details {
+    position: absolute;
+    right: 9px;
+    bottom: 8px;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 0 9px;
+    border: 1px solid #cfe7d1;
+    border-radius: 8px;
+    color: #176f22;
+    background: #f2f8f2;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .task-card-view-details:hover {
+    border-color: #20892d;
+    background: #eaf8eb;
+  }
   .task-details-scrim {
     display: block;
     position: fixed;
@@ -1411,14 +1534,17 @@ button {
   }
   .task-details-pane {
     top: 62px;
-    width: calc(100vw - 58px);
+    left: 0;
+    right: 0;
+    width: 100%;
     padding: 0;
   }
   .task-details-nav {
     padding: 18px 14px 0;
   }
   .task-details-body {
-    padding: 18px 14px 20px;
+    padding: 14px 14px 20px;
+    scrollbar-gutter: auto;
   }
   .sidebar {
     width: 58px;
@@ -1440,6 +1566,9 @@ button {
     height: 44px;
   }
   .main-area {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
     padding: 24px 10px 25px;
   }
   .topbar {
@@ -1471,6 +1600,15 @@ button {
     flex-wrap: wrap;
     margin: 18px 0;
   }
+  .venture-nav {
+    width: 100%;
+    margin: 0;
+  }
+  .venture-nav a {
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
   .heading-icon {
     width: 48px;
     height: 48px;
@@ -1480,11 +1618,6 @@ button {
   }
   .page-heading p {
     font-size: 12px;
-  }
-  .admin-only {
-    margin-left: 58px;
-    padding: 6px 10px;
-    font-size: 11px;
   }
   .stats-grid {
     gap: 8px;

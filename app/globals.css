@@ -285,6 +285,25 @@ svg {
   font-family: "Manrope", sans-serif;
 }
 
+.nav-account .portal-nav-trigger.admin-trigger {
+  padding: 9px 13px;
+  border: 1px solid #cfe7d1;
+  border-radius: 10px;
+  color: #176f22;
+  background: #eaf8eb;
+}
+
+.nav-account .portal-nav-trigger.admin-trigger::after {
+  display: none;
+}
+
+.nav-account .portal-nav-trigger.admin-trigger:hover,
+.nav-account .portal-nav-trigger.admin-trigger.active {
+  border-color: #a8d7ad;
+  color: #14532d;
+  background: #dcf2df;
+}
+
 .portal-nav-details {
   display: flex;
   flex-direction: column;
@@ -305,18 +324,29 @@ svg {
 }
 
 .portal-nav-logout {
-  justify-self: start;
-  padding: 12px 13px;
-  color: var(--ink);
-  text-align: left;
-  background: transparent;
-  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 4px 4px;
+  padding: 10px 13px;
+  color: #a3212a;
+  text-align: center;
+  background: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 700;
 }
 
 .portal-nav-logout:hover {
-  color: var(--green-dark);
+  color: #8f1d26;
+  background: #ffe4e6;
+}
+
+.portal-nav-logout:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .employee-maintenance {

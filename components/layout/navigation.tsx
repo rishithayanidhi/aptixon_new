@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
-  Mail,
+  LogOut,
   Menu,
   X,
 } from "lucide-react";
@@ -42,6 +42,12 @@ const businessLinks = [
   ["Aptixon Infotech", INFOTECH_ROUTE],
   ["Aptixon Sports", "/businesses/sports"],
   ["Aptixon EVENTRA", "/businesses/eventra"],
+];
+
+const adminBusinessLinks = [
+  ["Aptixon Infotech", "/admin/kanban"],
+  ["Aptixon EVENTRA", "/admin/kanban?venture=eventra"],
+  ["Aptixon Sports", "/admin/kanban?venture=sports"],
 ];
 
 async function requestLogout() {
@@ -86,9 +92,9 @@ export function Navigation() {
     let active = true;
 
     async function checkSession() {
-      if (!isInfotechPage && !isPortal) {
+      if (pathname === "/login" || pathname === "/register") {
         if (active) {
-          setAuthChecked(false);
+          setAuthChecked(true);
           setUser(null);
         }
         return;
@@ -117,30 +123,7 @@ export function Navigation() {
           result.success && result.user ? result.user : null;
 
         if (active) {
-          if (
-            pathname === INFOTECH_ROUTE &&
-            currentUser?.role === "ADMIN"
-          ) {
-            setIsLoggingOut(true);
-
-            try {
-              await requestLogout();
-              if (active) setUser(null);
-            } catch (error) {
-              console.error("Automatic admin logout failed:", error);
-
-              if (active) {
-                setUser(currentUser);
-                setLogoutError(
-                  "Unable to log out automatically. Please try again.",
-                );
-              }
-            } finally {
-              if (active) setIsLoggingOut(false);
-            }
-          } else {
-            setUser(currentUser);
-          }
+          setUser(currentUser);
         }
       } catch (error) {
         console.error("Navigation session check failed:", error);
@@ -226,6 +209,9 @@ export function Navigation() {
     }
   }
 
+  const visibleBusinessLinks =
+    user?.role === "ADMIN" ? adminBusinessLinks : businessLinks;
+
   return (
     <header className="site-header">
       <div className="nav-wrap">
@@ -304,7 +290,7 @@ export function Navigation() {
                 </button>
 
                 <div className="nav-dropdown-menu" id="business-submenu">
-                  {businessLinks.map(([businessName, businessHref]) => (
+                  {visibleBusinessLinks.map(([businessName, businessHref]) => (
                     <Link
                       key={businessHref}
                       href={businessHref}
@@ -336,7 +322,9 @@ export function Navigation() {
 
         {/* Top-right action */}
         <div className="nav-account">
-          {!isPortal && (!isInfotechPage || !authChecked || !user) && (
+          {!isPortal &&
+            authChecked &&
+            (!user || (user.role !== "ADMIN" && !isInfotechPage)) && (
             <Link
               className="btn btn-green nav-login-link"
               href={INFOTECH_LOGIN_HREF}
@@ -346,10 +334,9 @@ export function Navigation() {
             </Link>
           )}
 
-          {authChecked &&
-            user &&
+          {user &&
             (isInfotechPage ||
-              (isAdminPortal && user.role === "ADMIN") ||
+              user.role === "ADMIN" ||
               (isEmployeePortal && user.role === "USER")) && (
               <div
                 className={`nav-dropdown ${accountMenuOpen ? "open" : "closed"}`}
@@ -372,7 +359,9 @@ export function Navigation() {
               >
                 <button
                   type="button"
-                  className={`portal-nav-trigger${accountMenuOpen ? " active" : ""}`}
+                  className={`portal-nav-trigger${
+                    user.role === "ADMIN" ? " admin-trigger" : ""
+                  }${accountMenuOpen ? " active" : ""}`}
                   aria-controls="account-menu"
                   aria-expanded={accountMenuOpen}
                   onClick={(event) => {
@@ -416,6 +405,7 @@ export function Navigation() {
                     onClick={handleLogout}
                     disabled={isLoggingOut}
                   >
+                    <LogOut size={15} />
                     {isLoggingOut ? "Logging out..." : "Logout"}
                   </button>
                 </div>

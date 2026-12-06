@@ -2,6 +2,8 @@
 
 import "./admin-tasks-page.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { getApiUrl } from "@/lib/api-url";
 
@@ -13,12 +15,15 @@ import {
   ClipboardList,
   Clock3,
   Code2,
+  Eye,
   Grip,
   History,
   ListTodo,
+  Music2,
   RefreshCw,
   Save,
   Search,
+  Trophy,
   X,
   XCircle,
 } from "lucide-react";
@@ -127,6 +132,12 @@ const columns: {
   { id: "COMPLETED", title: "Done", icon: CheckCircle2, tone: "green" },
   { id: "CANCELLED", title: "Cancelled", icon: XCircle, tone: "red" },
 ];
+
+const ventures = [
+  { id: "infotech", label: "Aptixon Infotech", icon: Code2 },
+  { id: "eventra", label: "Aptixon EVENTRA", icon: Music2 },
+  { id: "sports", label: "Aptixon Sports", icon: Trophy },
+] as const;
 
 function isRequirementStatus(value: unknown): value is RequirementStatus {
   return requirementStatuses.some((status) => status === value);
@@ -261,6 +272,12 @@ function statusTitle(status: RequirementStatus | null) {
 }
 
 export default function AdminTasksPage() {
+  const searchParams = useSearchParams();
+  const ventureParam = searchParams.get("venture");
+  const activeVenture =
+    ventureParam === "eventra" || ventureParam === "sports"
+      ? ventureParam
+      : "infotech";
   const [requirements, setRequirements] = useState<WebsiteRequirement[]>([]);
   const [search, setSearch] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -330,8 +347,18 @@ export default function AdminTasksPage() {
   }, []);
 
   useEffect(() => {
+    if (activeVenture !== "infotech") {
+      setRequirements([]);
+      setIsLoading(false);
+      setError("");
+      setSearch("");
+      setSelectedTaskId(null);
+      setTaskDetails(null);
+      return;
+    }
+
     void loadRequirements();
-  }, [loadRequirements]);
+  }, [activeVenture, loadRequirements]);
 
   useEffect(() => {
     if (!selectedTaskId) {
@@ -421,6 +448,26 @@ export default function AdminTasksPage() {
         .includes(query),
     );
   }, [requirements, search]);
+  const boardRequirements =
+    activeVenture === "infotech" ? visibleRequirements : [];
+  const boardTitle =
+    activeVenture === "infotech"
+      ? "Website Requirements"
+      : activeVenture === "eventra"
+        ? "Eventra Events"
+        : "Sports Events";
+  const boardDescription =
+    activeVenture === "infotech"
+      ? "Review submitted requests and move them through the workflow."
+      : activeVenture === "eventra"
+        ? "Eventra event requests will appear on this board."
+        : "Sports event requests will appear on this board.";
+  const HeadingIcon =
+    activeVenture === "infotech"
+      ? Blocks
+      : activeVenture === "eventra"
+        ? Music2
+        : Trophy;
 
   const counts = useMemo(
     () => ({
@@ -450,6 +497,11 @@ export default function AdminTasksPage() {
   function notify(message: string, tone: "success" | "warning" = "success") {
     setToast({ message, tone });
     window.setTimeout(() => setToast(null), 10000);
+  }
+
+  function openTaskDetails(id: string) {
+    setSelectedTaskId(id);
+    setTaskDetailsTab("details");
   }
 
   function confirmStatusChange() {
@@ -682,72 +734,101 @@ export default function AdminTasksPage() {
     <div className="kanban-page">
       <main className="app-shell">
         <section className="main-area">
-          <div className="page-heading">
-            <div className="heading-icon">
-              <Blocks size={27} />
+          <div className="admin-workspace-header">
+            <div className="page-heading">
+              <div className="heading-icon">
+                <HeadingIcon size={27} />
+              </div>
+              <div>
+                <span className="workspace-eyebrow">Admin workspace</span>
+                <h1>{boardTitle}</h1>
+                <p>{boardDescription}</p>
+              </div>
             </div>
-            <div>
-              <h1>Website Requirements</h1>
-              <p>Review submitted requests and move them through the workflow.</p>
-            </div>
-            <span className="admin-only">
-              <CrownIcon />
-              Admin Only
-            </span>
-          </div>
-          <div className="stats-grid">
-            <StatCard
-              icon={<ClipboardList />}
-              value={counts.total}
-              label="Total Requests"
-              tone="stat-blue"
-            />
-            <StatCard
-              icon={<Blocks />}
-              value={counts.progress}
-              label="In Progress"
-              tone="stat-sky"
-            />
-            <StatCard
-              icon={<Clock3 />}
-              value={counts.review}
-              label="Under Review"
-              tone="stat-amber"
-            />
-            <StatCard
-              icon={<CheckCircle2 />}
-              value={counts.completed}
-              label="Completed"
-              tone="stat-green"
-            />
-          </div>
-          <div className="toolbar">
-            <label className="search-box">
-              <Search size={19} />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search reference, customer or service..."
-              />
-            </label>
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => void loadRequirements()}
-              disabled={isLoading || updatingId !== null}
-            >
-              <RefreshCw size={18} />
-              {isLoading ? "Loading..." : "Refresh"}
-            </button>
-          </div>
+            <nav className="venture-nav" aria-label="Venture boards">
+              {ventures.map((venture) => {
+                const Icon = venture.icon;
+                const href =
+                  venture.id === "infotech"
+                    ? "/admin/kanban"
+                    : `/admin/kanban?venture=${venture.id}`;
 
-          {error && (
-            <div className="board-error" role="alert">
-              {error}
-            </div>
+                return (
+                  <Link
+                    key={venture.id}
+                    href={href}
+                    prefetch={false}
+                    className={
+                      activeVenture === venture.id ? "active" : undefined
+                    }
+                    aria-current={
+                      activeVenture === venture.id ? "page" : undefined
+                    }
+                  >
+                    <Icon size={17} />
+                    {venture.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+          {activeVenture === "infotech" && (
+            <>
+              <div className="stats-grid">
+                <StatCard
+                  icon={<ClipboardList />}
+                  value={counts.total}
+                  label="Total Requests"
+                  tone="stat-blue"
+                />
+                <StatCard
+                  icon={<Blocks />}
+                  value={counts.progress}
+                  label="In Progress"
+                  tone="stat-sky"
+                />
+                <StatCard
+                  icon={<Clock3 />}
+                  value={counts.review}
+                  label="Under Review"
+                  tone="stat-amber"
+                />
+                <StatCard
+                  icon={<CheckCircle2 />}
+                  value={counts.completed}
+                  label="Completed"
+                  tone="stat-green"
+                />
+              </div>
+              <div className="toolbar">
+                <label className="search-box">
+                  <Search size={19} />
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search reference, customer or service..."
+                  />
+                </label>
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() => void loadRequirements()}
+                  disabled={isLoading || updatingId !== null}
+                >
+                  <RefreshCw size={18} />
+                  {isLoading ? "Loading..." : "Refresh"}
+                </button>
+              </div>
+
+              {error && (
+                <div className="board-error" role="alert">
+                  {error}
+                </div>
+              )}
+            </>
           )}
 
-          {isLoading && requirements.length === 0 ? (
+          {activeVenture === "infotech" && isLoading && requirements.length === 0 ? (
             <div className="board-state" role="status">
               Loading website requirements...
             </div>
@@ -755,7 +836,7 @@ export default function AdminTasksPage() {
             <div className="board-grid">
               {columns.map((column) => {
                 const Icon = column.icon;
-                const columnRequirements = visibleRequirements.filter(
+                const columnRequirements = boardRequirements.filter(
                   (requirement) => requirement.status === column.id,
                 );
 
@@ -794,86 +875,101 @@ export default function AdminTasksPage() {
                     </div>
                     <div className="task-list">
                       {columnRequirements.map((requirement) => (
-                        <article
+                        <div
                           key={requirement.id}
-                          className={`task-card ${
-                            draggedId === requirement.id ? "dragging" : ""
-                          } ${updatingId === requirement.id ? "updating" : ""} ${
-                            selectedTaskId === requirement.id
-                              ? "selected"
-                              : ""
-                          }`}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`Open details for ${requirement.referenceNumber}`}
-                          onClick={() => {
-                            setSelectedTaskId(requirement.id);
-                            setTaskDetailsTab("details");
-                          }}
-                          onKeyDown={(event) => {
-                            if (
-                              event.target !== event.currentTarget ||
-                              (event.key !== "Enter" && event.key !== " ")
-                            ) {
-                              return;
-                            }
-                            event.preventDefault();
-                            setSelectedTaskId(requirement.id);
-                            setTaskDetailsTab("details");
-                          }}
-                          draggable={updatingId !== requirement.id}
-                          onDragStart={(event) => {
-                            setDraggedId(requirement.id);
-                            event.dataTransfer.setData(
-                              "text/plain",
-                              requirement.id,
-                            );
-                            event.dataTransfer.effectAllowed = "move";
-                          }}
-                          onDragEnd={() => {
-                            setDraggedId(null);
-                            setDropTarget(null);
-                          }}
+                          className="task-card-wrap"
                         >
-                          <div className="task-accent" />
-                          <div className="task-content">
-                            <h3>{requirement.fullName}</h3>
-                            <span className="requirement-reference">
-                              {requirement.referenceNumber}
-                            </span>
-                            {requirement.companyName && (
-                              <span className="requirement-company">
-                                {requirement.companyName}
-                              </span>
-                            )}
-                            <div className="task-meta">
-                              <span className="category-chip">
-                                <Code2 size={14} />
-                                {requirement.websiteType}
-                              </span>
-                            </div>
-                            <p className="requirement-email">
-                              {requirement.email}
-                            </p>
-                            <p className="requirement-estimate">
-                              {requirement.budget} · {requirement.timeline}
-                            </p>
-                          </div>
-                          <span
-                            className="drag-handle"
-                            title="Drag request"
-                            aria-hidden="true"
+                          <article
+                            className={`task-card ${
+                              draggedId === requirement.id ? "dragging" : ""
+                            } ${
+                              updatingId === requirement.id ? "updating" : ""
+                            } ${
+                              selectedTaskId === requirement.id
+                                ? "selected"
+                                : ""
+                            }`}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Open details for ${requirement.referenceNumber}`}
+                            onClick={() => openTaskDetails(requirement.id)}
+                            onKeyDown={(event) => {
+                              if (
+                                event.target !== event.currentTarget ||
+                                (event.key !== "Enter" && event.key !== " ")
+                              ) {
+                                return;
+                              }
+                              event.preventDefault();
+                              openTaskDetails(requirement.id);
+                            }}
+                            draggable={updatingId !== requirement.id}
+                            onDragStart={(event) => {
+                              setDraggedId(requirement.id);
+                              event.dataTransfer.setData(
+                                "text/plain",
+                                requirement.id,
+                              );
+                              event.dataTransfer.effectAllowed = "move";
+                            }}
+                            onDragEnd={() => {
+                              setDraggedId(null);
+                              setDropTarget(null);
+                            }}
                           >
-                            <Grip size={16} />
-                          </span>
-                        </article>
+                            <div className="task-accent" />
+                            <div className="task-content">
+                              <h3>{requirement.fullName}</h3>
+                              <span className="requirement-reference">
+                                {requirement.referenceNumber}
+                              </span>
+                              {requirement.companyName && (
+                                <span className="requirement-company">
+                                  {requirement.companyName}
+                                </span>
+                              )}
+                              <div className="task-meta">
+                                <span className="category-chip">
+                                  <Code2 size={14} />
+                                  {requirement.websiteType}
+                                </span>
+                              </div>
+                              <p className="requirement-email">
+                                {requirement.email}
+                              </p>
+                              <p className="requirement-estimate">
+                                {requirement.budget} · {requirement.timeline}
+                              </p>
+                            </div>
+                            <span
+                              className="drag-handle"
+                              title="Drag request"
+                              aria-hidden="true"
+                            >
+                              <Grip size={16} />
+                            </span>
+                          </article>
+                          <button
+                            className="task-card-view-details"
+                            type="button"
+                            aria-label={`View details for ${requirement.referenceNumber}`}
+                            onClick={() => openTaskDetails(requirement.id)}
+                          >
+                            <Eye size={14} />
+                            View details
+                          </button>
+                        </div>
                       ))}
                     </div>
                     {columnRequirements.length === 0 && (
                       <div className="empty-column">
-                        {isLoading
-                          ? "Refreshing requirements..."
-                          : "No requirements in this stage"}
+                        {activeVenture === "eventra"
+                          ? "No events"
+                          : activeVenture === "sports"
+                            ? "No sports events"
+                            : isLoading
+                              ? "Refreshing requirements..."
+                              : "No requirements in this stage"}
                       </div>
                     )}
                   </section>
@@ -1269,8 +1365,4 @@ function StatCard({
       </div>
     </div>
   );
-}
-
-function CrownIcon() {
-  return <span className="crown-small">♛</span>;
 }
