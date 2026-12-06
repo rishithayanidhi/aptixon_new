@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getApiUrl } from "@/lib/api-url";
+import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import EventraAdminDashboard from "./eventra-admin-dashboard";
 
 import {
   AlertTriangle,
@@ -138,6 +140,35 @@ const ventures = [
   { id: "eventra", label: "Aptixon EVENTRA", icon: Music2 },
   { id: "sports", label: "Aptixon Sports", icon: Trophy },
 ] as const;
+
+type VentureId = (typeof ventures)[number]["id"];
+
+function VentureNavigation({ activeVenture }: { activeVenture: VentureId }) {
+  return (
+    <nav className="venture-nav" aria-label="Venture workspaces">
+      {ventures.map((venture) => {
+        const Icon = venture.icon;
+        const href =
+          venture.id === "infotech"
+            ? "/admin/kanban"
+            : `/admin/kanban?venture=${venture.id}`;
+
+        return (
+          <Link
+            key={venture.id}
+            href={href}
+            prefetch={false}
+            className={activeVenture === venture.id ? "active" : undefined}
+            aria-current={activeVenture === venture.id ? "page" : undefined}
+          >
+            <Icon size={17} />
+            {venture.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 function isRequirementStatus(value: unknown): value is RequirementStatus {
   return requirementStatuses.some((status) => status === value);
@@ -321,7 +352,9 @@ export default function AdminTasksPage() {
       }
 
       if (!response.ok) {
-        throw new Error(result.message || "Unable to load requirements.");
+        throw new Error(
+          getApiErrorMessage(result, "Unable to load requirements."),
+        );
       }
 
       if (
@@ -330,16 +363,17 @@ export default function AdminTasksPage() {
         !result.data.every(isWebsiteRequirement)
       ) {
         throw new Error(
-          result.message || "The backend returned invalid requirements data.",
+          getApiErrorMessage(
+            result,
+            "The backend returned invalid requirements data.",
+          ),
         );
       }
 
       setRequirements(result.data);
     } catch (loadError) {
       setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load requirements.",
+        getUiErrorMessage(loadError, "Unable to load requirements."),
       );
     } finally {
       setIsLoading(false);
@@ -395,7 +429,9 @@ export default function AdminTasksPage() {
           !result.success ||
           !isTaskDetails(result.data)
         ) {
-          throw new Error(result.message || "Unable to load task details.");
+          throw new Error(
+            getApiErrorMessage(result, "Unable to load task details."),
+          );
         }
 
         if (active) {
@@ -407,9 +443,7 @@ export default function AdminTasksPage() {
       } catch (loadError) {
         if (active) {
           setTaskDetailsError(
-            loadError instanceof Error
-              ? loadError.message
-              : "Unable to load task details.",
+            getUiErrorMessage(loadError, "Unable to load task details."),
           );
         }
       } finally {
@@ -460,7 +494,7 @@ export default function AdminTasksPage() {
     activeVenture === "infotech"
       ? "Review submitted requests and move them through the workflow."
       : activeVenture === "eventra"
-        ? "Eventra event requests will appear on this board."
+        ? "Manage Eventra events and publish them to the website."
         : "Sports event requests will appear on this board.";
   const HeadingIcon =
     activeVenture === "infotech"
@@ -611,7 +645,9 @@ export default function AdminTasksPage() {
         (typeof updatedStatusChangeReason !== "string" &&
           updatedStatusChangeReason !== null)
       ) {
-        throw new Error(result.message || "Unable to update requirement status.");
+        throw new Error(
+          getApiErrorMessage(result, "Unable to update requirement status."),
+        );
       }
 
       setRequirements((current) =>
@@ -648,9 +684,10 @@ export default function AdminTasksPage() {
         ),
       );
       setError(
-        updateError instanceof Error
-          ? updateError.message
-          : "Unable to update requirement status.",
+        getUiErrorMessage(
+          updateError,
+          "Unable to update requirement status.",
+        ),
       );
     } finally {
       setUpdatingId(null);
@@ -697,7 +734,10 @@ export default function AdminTasksPage() {
         (typeof updatedDate !== "string" && updatedDate !== null)
       ) {
         throw new Error(
-          result.message || "Unable to update the estimated completion date.",
+          getApiErrorMessage(
+            result,
+            "Unable to update the estimated completion date.",
+          ),
         );
       }
 
@@ -720,9 +760,10 @@ export default function AdminTasksPage() {
     } catch (saveError) {
       if (selectedTaskId === id) {
         setTaskDetailsError(
-          saveError instanceof Error
-            ? saveError.message
-            : "Unable to update the estimated completion date.",
+          getUiErrorMessage(
+            saveError,
+            "Unable to update the estimated completion date.",
+          ),
         );
       }
     } finally {
@@ -733,45 +774,30 @@ export default function AdminTasksPage() {
   return (
     <div className="kanban-page">
       <main className="app-shell">
-        <section className="main-area">
-          <div className="admin-workspace-header">
-            <div className="page-heading">
-              <div className="heading-icon">
-                <HeadingIcon size={27} />
+        <section
+          className={`main-area ${
+            activeVenture === "eventra"
+              ? "eventra-workspace-host"
+              : "admin-board-workspace"
+          }`}
+        >
+          {activeVenture !== "eventra" && (
+            <div
+              className={`admin-workspace-heading ${activeVenture}-workspace-banner`}
+            >
+              <div className="page-heading">
+                <div className="heading-icon">
+                  <HeadingIcon size={27} />
+                </div>
+                <div>
+                  <span className="workspace-eyebrow">Admin workspace</span>
+                  <h1>{boardTitle}</h1>
+                  <p>{boardDescription}</p>
+                </div>
               </div>
-              <div>
-                <span className="workspace-eyebrow">Admin workspace</span>
-                <h1>{boardTitle}</h1>
-                <p>{boardDescription}</p>
-              </div>
+              <VentureNavigation activeVenture={activeVenture} />
             </div>
-            <nav className="venture-nav" aria-label="Venture boards">
-              {ventures.map((venture) => {
-                const Icon = venture.icon;
-                const href =
-                  venture.id === "infotech"
-                    ? "/admin/kanban"
-                    : `/admin/kanban?venture=${venture.id}`;
-
-                return (
-                  <Link
-                    key={venture.id}
-                    href={href}
-                    prefetch={false}
-                    className={
-                      activeVenture === venture.id ? "active" : undefined
-                    }
-                    aria-current={
-                      activeVenture === venture.id ? "page" : undefined
-                    }
-                  >
-                    <Icon size={17} />
-                    {venture.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+          )}
           {activeVenture === "infotech" && (
             <>
               <div className="stats-grid">
@@ -828,7 +854,15 @@ export default function AdminTasksPage() {
             </>
           )}
 
-          {activeVenture === "infotech" && isLoading && requirements.length === 0 ? (
+          {activeVenture === "eventra" ? (
+            <EventraAdminDashboard
+              ventureNavigation={
+                <VentureNavigation activeVenture={activeVenture} />
+              }
+            />
+          ) : activeVenture === "infotech" &&
+            isLoading &&
+            requirements.length === 0 ? (
             <div className="board-state" role="status">
               Loading website requirements...
             </div>
@@ -963,13 +997,11 @@ export default function AdminTasksPage() {
                     </div>
                     {columnRequirements.length === 0 && (
                       <div className="empty-column">
-                        {activeVenture === "eventra"
-                          ? "No events"
-                          : activeVenture === "sports"
-                            ? "No sports events"
-                            : isLoading
-                              ? "Refreshing requirements..."
-                              : "No requirements in this stage"}
+                        {activeVenture === "sports"
+                          ? "No sports events"
+                          : isLoading
+                            ? "Refreshing requirements..."
+                            : "No requirements in this stage"}
                       </div>
                     )}
                   </section>

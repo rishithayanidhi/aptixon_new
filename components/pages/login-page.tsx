@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
 import { getApiUrl } from "@/lib/api-url";
+import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import { useToast } from "@/components/feedback/toast-provider";
 interface AuthResponse {
   success: boolean;
   message: string;
@@ -17,6 +19,7 @@ interface AuthResponse {
 }
 
 export default function LoginPage() {
+  const { showToast } = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const isRegisterMode = pathname === "/register";
@@ -31,6 +34,11 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  function reportError(errorMessage: string) {
+    setMessage(errorMessage);
+    showToast(errorMessage, "error");
+  }
+
   function switchMode(register: boolean) {
     setMessage("");
     setShowPassword(false);
@@ -44,32 +52,32 @@ export default function LoginPage() {
     const normalizedEmail = email.trim();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setMessage("Enter a valid email address.");
+      reportError("Enter a valid email address.");
       return;
     }
 
     if (isRegisterMode) {
       if (fullName.trim().length < 2) {
-        setMessage("Please enter your full name.");
+        reportError("Please enter your full name.");
         return;
       }
 
       if (password.length < 8 || password.length > 72) {
-        setMessage("Password must be between 8 and 72 characters.");
+        reportError("Password must be between 8 and 72 characters.");
         return;
       }
 
       if (password !== confirmPassword) {
-        setMessage("Passwords do not match.");
+        reportError("Passwords do not match.");
         return;
       }
 
       if (!acceptedTerms) {
-        setMessage("Please accept the Terms and Conditions.");
+        reportError("Please accept the Terms and Conditions.");
         return;
       }
     } else if (!password) {
-      setMessage("Enter your password.");
+      reportError("Enter your password.");
       return;
     }
 
@@ -106,17 +114,20 @@ export default function LoginPage() {
       const result = (await response.json()) as AuthResponse;
 
       if (!response.ok || !result.success) {
-        setMessage(
-          result.message ||
+        reportError(
+          getApiErrorMessage(
+            result,
             (isRegisterMode
               ? "Registration failed. Please try again."
               : "Login failed. Please try again."),
+          ),
         );
         return;
       }
 
       if (isRegisterMode) {
         setMessage("Account created successfully. Please sign in.");
+        showToast("Account created successfully. Please sign in.", "success");
         setPassword("");
         setConfirmPassword("");
         setAcceptedTerms(false);
@@ -129,7 +140,7 @@ export default function LoginPage() {
       }
 
       if (!result.user) {
-        setMessage("Unable to verify your account. Please try again.");
+        reportError("Unable to verify your account. Please try again.");
         return;
       }
 
@@ -143,17 +154,21 @@ export default function LoginPage() {
         return;
       }
 
-      setMessage("Your account does not have a valid role.");
+      reportError("Your account does not have a valid role.");
     } catch (error) {
       console.error("Authentication error:", error);
-      setMessage("Unable to connect to the server. Please try again.");
+      reportError(
+        getUiErrorMessage(error, "Unable to connect to the server. Please try again."),
+      );
     } finally {
       setIsLoading(false);
     }
   }
 
   function handleGoogleSignIn() {
-    setMessage("Google sign-in is not configured yet.");
+    const info = "Google sign-in is not configured yet.";
+    setMessage(info);
+    showToast(info, "warning");
   }
 
   return (
@@ -355,11 +370,12 @@ export default function LoginPage() {
               <div className="forgotRow">
                 <button
                   type="button"
-                  onClick={() =>
-                    setMessage(
-                      "Password recovery is not configured yet. Contact Aptixon support.",
-                    )
-                  }
+                  onClick={() => {
+                    const info =
+                      "Password recovery is not configured yet. Contact Aptixon support.";
+                    setMessage(info);
+                    showToast(info, "warning");
+                  }}
                 >
                   Forgot password?
                 </button>

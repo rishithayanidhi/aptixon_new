@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 type BusinessDetailProps = {
   name: string;
@@ -9,6 +10,7 @@ type BusinessDetailProps = {
   services: string[];
   icon: LucideIcon;
   tone: string;
+  children?: ReactNode;
 };
 
 export default function BusinessDetail({
@@ -19,6 +21,7 @@ export default function BusinessDetail({
   services,
   icon: Icon,
   tone,
+  children,
 }: BusinessDetailProps) {
   return (
     <main>
@@ -57,6 +60,8 @@ export default function BusinessDetail({
           </div>
         </div>
       </section>
+
+      {children}
 
       <section className="cta-band">
         <div className="container cta-inner">

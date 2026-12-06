@@ -6,6 +6,8 @@ import { CheckCircle2 } from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
 import { infotechQuoteOptions } from "@/lib/infotech-quote-options";
 import { INFOTECH_ROUTE } from "@/lib/auth";
+import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import { useToast } from "@/components/feedback/toast-provider";
 
 type Values = {
   fullName: string;
@@ -55,6 +57,7 @@ const initialValues: Values = {
 };
 
 export default function QuoteRequestForm({ onSubmit }: Props) {
+  const { showToast } = useToast();
   const [values, setValues] = useState(initialValues);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -78,7 +81,10 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
     setMessage("");
 
     if (values.features.length === 0) {
-      setMessage("Please select at least one feature or functionality.");
+      const validationMessage =
+        "Please select at least one feature or functionality.";
+      setMessage(validationMessage);
+      showToast(validationMessage, "error");
       return;
     }
 
@@ -99,7 +105,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
 
       if (!response.ok || !result.success) {
         throw new Error(
-          result.message || "Unable to submit your requirements.",
+          getApiErrorMessage(result, "Unable to submit your requirements."),
         );
       }
 
@@ -112,11 +118,12 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
       setValues(initialValues);
       setReferenceNumber(result.data.referenceNumber);
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Submission failed. Please try again.",
+      const message = getUiErrorMessage(
+        error,
+        "Submission failed. Please try again.",
       );
+      setMessage(message);
+      showToast(message, "error");
     } finally {
       setBusy(false);
     }

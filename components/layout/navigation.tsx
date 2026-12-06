@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
+  LayoutDashboard,
   LogOut,
   Menu,
   X,
@@ -16,6 +17,8 @@ import {
   INFOTECH_USER_DASHBOARD_ROUTE,
 } from "@/lib/auth";
 import { getApiUrl } from "@/lib/api-url";
+import { getUiErrorMessage } from "@/lib/ui-errors";
+import { useToast } from "@/components/feedback/toast-provider";
 
 interface AuthUser {
   id: string;
@@ -44,12 +47,6 @@ const businessLinks = [
   ["Aptixon EVENTRA", "/businesses/eventra"],
 ];
 
-const adminBusinessLinks = [
-  ["Aptixon Infotech", "/admin/kanban"],
-  ["Aptixon EVENTRA", "/admin/kanban?venture=eventra"],
-  ["Aptixon Sports", "/admin/kanban?venture=sports"],
-];
-
 async function requestLogout() {
   const apiUrl = getApiUrl();
 
@@ -64,6 +61,7 @@ async function requestLogout() {
 }
 
 export function Navigation() {
+  const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [businessMenuOpen, setBusinessMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -72,6 +70,7 @@ export function Navigation() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const sessionErrorNotified = useRef(false);
 
   const pathname = usePathname();
 
@@ -113,10 +112,22 @@ export function Navigation() {
         });
 
         if (!response.ok) {
-          if (active) setUser(null);
+          if (active) {
+            setUser(null);
+            if (response.status === 401) {
+              sessionErrorNotified.current = false;
+            } else if (!sessionErrorNotified.current) {
+              sessionErrorNotified.current = true;
+              showToast(
+                "Unable to verify your session. Please try again.",
+                "error",
+              );
+            }
+          }
           return;
         }
 
+        sessionErrorNotified.current = false;
         const result =
           (await response.json()) as CurrentUserResponse;
         const currentUser =
@@ -128,7 +139,19 @@ export function Navigation() {
       } catch (error) {
         console.error("Navigation session check failed:", error);
 
-        if (active) setUser(null);
+        if (active) {
+          setUser(null);
+          if (!sessionErrorNotified.current) {
+            sessionErrorNotified.current = true;
+            showToast(
+              getUiErrorMessage(
+                error,
+                "Unable to verify your session. Please try again.",
+              ),
+              "error",
+            );
+          }
+        }
       } finally {
         if (active) setAuthChecked(true);
       }
@@ -139,7 +162,7 @@ export function Navigation() {
     return () => {
       active = false;
     };
-  }, [pathname]);
+  }, [pathname, showToast]);
 
   useEffect(() => {
     setOpen(false);
@@ -204,13 +227,15 @@ export function Navigation() {
       window.location.assign(INFOTECH_ROUTE);
     } catch (error) {
       console.error("Logout error:", error);
-      setLogoutError("Unable to log out. Please try again.");
+      const message = getUiErrorMessage(
+        error,
+        "Unable to log out. Please try again.",
+      );
+      setLogoutError(message);
+      showToast(message, "error");
       setIsLoggingOut(false);
     }
   }
-
-  const visibleBusinessLinks =
-    user?.role === "ADMIN" ? adminBusinessLinks : businessLinks;
 
   return (
     <header className="site-header">
@@ -290,7 +315,7 @@ export function Navigation() {
                 </button>
 
                 <div className="nav-dropdown-menu" id="business-submenu">
-                  {visibleBusinessLinks.map(([businessName, businessHref]) => (
+                  {businessLinks.map(([businessName, businessHref]) => (
                     <Link
                       key={businessHref}
                       href={businessHref}
@@ -392,6 +417,21 @@ export function Navigation() {
                       {user.role === "ADMIN" ? "Administrator" : "User"}
                     </small>
                   </div>
+
+                  {user.role === "ADMIN" && (
+                    <Link
+                      className="portal-nav-workspace"
+                      href="/admin/kanban"
+                      prefetch={false}
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        setOpen(false);
+                      }}
+                    >
+                      <LayoutDashboard size={16} />
+                      Admin workspace
+                    </Link>
+                  )}
 
                   {logoutError && (
                     <p className="formMessage" role="alert">

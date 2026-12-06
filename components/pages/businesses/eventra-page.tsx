@@ -1,5 +1,6 @@
 import { Music2 } from "lucide-react";
 import BusinessDetail from "@/components/pages/businesses/business-detail";
+import EventraEvents from "@/components/pages/businesses/eventra-events";
 
 export default function EventraPage() {
   return (
@@ -17,6 +18,8 @@ export default function EventraPage() {
       ]}
       icon={Music2}
       tone="purple"
-    />
+    >
+      <EventraEvents />
+    </BusinessDetail>
   );
 }

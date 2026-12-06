@@ -18,7 +18,7 @@ button {
   cursor: pointer;
 }
 .app-shell {
-  min-height: calc(100vh - 76px);
+  min-height: calc(100svh - 76px);
   background: #f7fbf7;
   display: flex;
   align-items: stretch;
@@ -201,11 +201,24 @@ button {
   right: 27px;
 }
 .main-area {
-  width: min(1440px, 100%);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
   min-width: 0;
-  flex: 1;
-  padding: 24px clamp(14px, 2vw, 32px) 32px;
-  margin: 0 auto;
+  flex: 1 1 auto;
+  padding: 0;
+  margin: 0;
+}
+.admin-board-workspace {
+  min-height: calc(100svh - 76px);
+  padding: 24px clamp(14px, 2vw, 24px) 32px;
+  background: #fff;
+}
+.eventra-workspace-host {
+  min-height: calc(100svh - 76px);
+  border: 0;
+  background: transparent;
+  padding: 0;
 }
 .task-details-scrim {
   display: none;
@@ -605,26 +618,6 @@ button {
   gap: 10px;
   font-size: 14px;
 }
-.admin-workspace-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  margin: 4px 0 22px;
-  padding: 16px 20px;
-  border: 1px solid #e1e9e2;
-  border-radius: 16px;
-  background: linear-gradient(110deg, #fff 0%, #fbfefb 100%);
-  box-shadow: 0 5px 18px #06173508;
-}
-.admin-workspace-header .page-heading {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-}
-.admin-workspace-header .page-heading > div:nth-child(2) {
-  min-width: 0;
-}
 .workspace-eyebrow {
   display: block;
   margin-bottom: 4px;
@@ -634,15 +627,44 @@ button {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.admin-workspace-header .page-heading h1 {
-  font-size: 25px;
+.admin-workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border: 1px solid #d8ebda;
+  border-radius: 14px;
+  background: #eff8f0;
+}
+.admin-workspace-heading .page-heading {
+  min-width: 0;
+  flex: 1 1 420px;
+  margin: 0;
+}
+.infotech-workspace-banner {
+  border-color: #d8ebda;
+  background: #eff8f0;
+}
+.sports-workspace-banner {
+  border-color: #d9e6f8;
+  background: #eff5ff;
+}
+.sports-workspace-banner .heading-icon {
+  color: #315da8;
+  background: #dfebfc;
+}
+.admin-workspace-heading .venture-nav {
+  margin: 0 0 0 auto;
 }
 .venture-nav {
   display: flex;
   width: fit-content;
   max-width: 100%;
   gap: 6px;
-  margin: 0;
+  margin: 0 0 16px auto;
   padding: 5px;
   overflow-x: auto;
   border: 1px solid #e2e9f3;
@@ -689,7 +711,7 @@ button {
   display: flex;
   align-items: center;
   gap: 17px;
-  margin: 23px 2px 26px;
+  margin: 0 2px 24px;
 }
 .heading-icon {
   width: 62px;
@@ -1346,15 +1368,6 @@ button {
 }
 
 @media (max-width: 1150px) {
-  .admin-workspace-header {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 14px;
-    padding: 16px;
-  }
-  .venture-nav {
-    width: 100%;
-  }
   .task-details-pane {
     width: 360px;
     flex-basis: 360px;
@@ -1362,10 +1375,6 @@ button {
   .sidebar {
     width: 225px;
     flex-basis: 225px;
-  }
-  .main-area {
-    padding-left: 18px;
-    padding-right: 18px;
   }
   .topbar {
     margin: 0 -18px;
@@ -1502,7 +1511,7 @@ button {
   .collapse-btn {
     display: none;
   }
-  .main-area {
+  .admin-board-workspace {
     padding: 24px 14px 25px;
   }
   .topbar {
@@ -1526,6 +1535,15 @@ button {
   }
   .module-grid {
     grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .app-shell {
+    min-height: calc(100svh - 68px);
+  }
+  .admin-board-workspace,
+  .eventra-workspace-host {
+    min-height: calc(100svh - 68px);
   }
 }
 @media (max-width: 560px) {
@@ -1569,7 +1587,17 @@ button {
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
+    padding: 0;
+  }
+  .admin-board-workspace {
+    min-height: calc(100svh - 68px);
     padding: 24px 10px 25px;
+  }
+  .eventra-workspace-host {
+    min-height: calc(100svh - 68px);
+  }
+  .app-shell {
+    min-height: calc(100svh - 68px);
   }
   .topbar {
     height: 62px;
@@ -1598,16 +1626,36 @@ button {
   .page-heading {
     gap: 10px;
     flex-wrap: wrap;
-    margin: 18px 0;
+    margin: 12px 0 18px;
+  }
+  .admin-workspace-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 14px;
+  }
+  .admin-workspace-heading .page-heading {
+    flex: 0 0 auto;
+    margin: 0;
   }
   .venture-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
+    overflow: visible;
     margin: 0;
   }
   .venture-nav a {
+    min-width: 0;
+    flex: none;
     gap: 6px;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: 12px;
+    white-space: normal;
+  }
+  .venture-nav a:last-child {
+    grid-column: 1 / -1;
   }
   .heading-icon {
     width: 48px;

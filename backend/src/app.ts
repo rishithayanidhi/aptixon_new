@@ -8,6 +8,8 @@ import quoteRoutes from "./modules/quote/quote.route";
 import contactRoutes from "./modules/contact/contact.route";
 import authRoutes from "./modules/auth/auth.route";
 import adminRoutes from "./modules/admin/admin.route";
+import eventraRoutes from "./modules/eventra/eventra.route";
+import adminEventraRoutes from "./modules/eventra/eventra.admin.route";
 
 import { env } from "./config/env";
 import { apiRateLimiter } from "./middleware/rate-limit.middleware";
@@ -54,7 +56,9 @@ app.use("/api", apiRateLimiter);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/contact", contactRoutes);
 app.use("/api/v1/quotes", quoteRoutes);
+app.use("/api/v1/events", eventraRoutes);
 app.use("/api/v1/admin", adminRoutes);
+app.use("/api/v1/admin/eventra-events", adminEventraRoutes);
 
 // Health check
 app.get("/api/v1/health", (_req, res) => {

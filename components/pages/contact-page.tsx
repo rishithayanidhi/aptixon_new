@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
+import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import { useToast } from "@/components/feedback/toast-provider";
 
 type ContactResponse = {
   success: boolean;
@@ -10,6 +12,7 @@ type ContactResponse = {
 };
 
 export default function ContactPage() {
+  const { showToast } = useToast();
   const [sent, setSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
@@ -38,17 +41,21 @@ export default function ContactPage() {
       const result = (await response.json()) as ContactResponse;
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to send your enquiry.");
+        throw new Error(
+          getApiErrorMessage(result, "Unable to send your enquiry."),
+        );
       }
 
       setSent(true);
+      showToast("Your enquiry has been sent.", "success");
     } catch (submitError) {
       console.error("Contact form submission failed:", submitError);
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Unable to send your enquiry. Please try again.",
+      const message = getUiErrorMessage(
+        submitError,
+        "Unable to send your enquiry. Please try again.",
       );
+      setError(message);
+      showToast(message, "error");
     } finally {
       setIsSending(false);
     }

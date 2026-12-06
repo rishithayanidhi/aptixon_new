@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
 import { getApiUrl } from "@/lib/api-url";
+import { getUiErrorMessage } from "@/lib/ui-errors";
+import { useToast } from "@/components/feedback/toast-provider";
 import AdminTasksPage from "./admin-tasks-page";
 
 interface CurrentUserResponse {
@@ -18,9 +20,11 @@ interface CurrentUserResponse {
 }
 
 export default function AdminKanbanPage() {
+  const { showToast } = useToast();
   const router = useRouter();
   const [isChecking, setIsChecking] = useState(true);
   const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +68,12 @@ export default function AdminKanbanPage() {
         console.error("Admin session verification failed:", err);
 
         if (active) {
-          setError("Unable to verify your session. Please try again.");
+          const message = getUiErrorMessage(
+            err,
+            "Unable to verify your session. Please try again.",
+          );
+          setError(message);
+          showToast(message, "error");
           setIsChecking(false);
         }
       }
@@ -75,7 +84,7 @@ export default function AdminKanbanPage() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, retryCount, showToast]);
 
   if (isChecking) {
     return null;
@@ -85,6 +94,16 @@ export default function AdminKanbanPage() {
     return (
       <main>
         <p role="alert">{error}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setError("");
+            setIsChecking(true);
+            setRetryCount((current) => current + 1);
+          }}
+        >
+          Try again
+        </button>
       </main>
     );
   }
