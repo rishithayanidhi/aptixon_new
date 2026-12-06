@@ -11,27 +11,30 @@ function createReferenceNumber() {
 }
 
 export async function createQuote(data: QuoteInput) {
+  const submittedAt = new Date();
+  const estimatedCompletionDate = new Date(
+    submittedAt.getTime() + 5 * 24 * 60 * 60 * 1000,
+  );
+
   return prisma.websiteRequirement.create({
     data: {
       referenceNumber: createReferenceNumber(),
-
       fullName: data.fullName,
       companyName: data.company || null,
       email: data.email.toLowerCase(),
       phone: data.phone,
-
       websiteType: data.websiteType,
       pageCount: data.pageCount,
       features: data.features,
-
       budget: data.budget,
       timeline: data.timeline,
       domainStatus: data.domain,
       hostingStatus: data.hosting,
       contentStatus: data.content,
       designPreference: data.design,
-
       additionalRequirements: data.additional || null,
+      createdAt: submittedAt,
+      estimatedCompletionDate,
     },
     select: {
       id: true,

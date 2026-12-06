@@ -4,10 +4,15 @@ import { Router, type RequestHandler } from "express";
 import {
   getAllQuotesController,
   getQuoteByIdController,
+  updateQuoteEstimatedDateController,
   updateQuoteStatusController,
 } from "./admin.controller";
 
-import { quoteIdSchema, updateQuoteStatusSchema } from "./admin.schema";
+import {
+  quoteIdSchema,
+  updateQuoteEstimatedDateSchema,
+  updateQuoteStatusSchema,
+} from "./admin.schema";
 
 import {
   requireAuth,
@@ -67,6 +72,29 @@ router.get(
   getQuoteByIdController
 );
 
+router.patch(
+  "/quotes/:id/estimated-completion-date",
+  requireTrustedOrigin,
+  requireAuth,
+  requireAdmin,
+  validateQuoteId,
+  (req, res, next) => {
+    const result = updateQuoteEstimatedDateSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid estimated completion date.",
+        errors: result.error.flatten().fieldErrors,
+      });
+    }
+
+    req.body = result.data;
+    return next();
+  },
+  updateQuoteEstimatedDateController,
+);
+
 // PATCH /api/v1/admin/quotes/:id/status
 router.patch(
   "/quotes/:id/status",
@@ -80,7 +108,7 @@ router.patch(
     if (!result.success) {
       return res.status(400).json({
         success: false,
-        message: "Invalid quote status.",
+        message: "Invalid quote status update.",
         errors: result.error.flatten().fieldErrors,
       });
     }

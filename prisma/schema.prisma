@@ -27,8 +27,12 @@ model WebsiteRequirement {
   contentStatus    String @db.VarChar(100)
   designPreference String @db.VarChar(100)
 
-  additionalRequirements String? @db.Text
-  status                 String  @default("NEW") @db.VarChar(30)
+  additionalRequirements  String?   @db.Text
+  estimatedCompletionDate DateTime? @db.Date
+  statusChangeReason      String?   @db.Text
+  status                  String    @default("NEW") @db.VarChar(30)
+
+  statusHistory WebsiteRequirementStatusHistory[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -36,6 +40,21 @@ model WebsiteRequirement {
   @@index([email])
   @@index([status])
   @@index([createdAt])
+}
+
+model WebsiteRequirementStatusHistory {
+  id            String             @id @default(uuid()) @db.Uuid
+  requirementId String             @db.Uuid
+  fromStatus    String?            @db.VarChar(30)
+  toStatus      String             @db.VarChar(30)
+  reason        String?            @db.Text
+  changedAt     DateTime           @default(now())
+  changedById   String?            @db.Uuid
+  requirement   WebsiteRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  changedBy     User?              @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([requirementId, changedAt])
+  @@index([changedById])
 }
 
 model ContactSubmission {
@@ -70,7 +89,8 @@ model User {
   role         UserRole @default(USER)
   isActive     Boolean  @default(true)
 
-  sessions Session[]
+  sessions      Session[]
+  statusChanges WebsiteRequirementStatusHistory[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

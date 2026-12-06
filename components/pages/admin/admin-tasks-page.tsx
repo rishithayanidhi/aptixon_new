@@ -6,15 +6,20 @@ import type { ReactNode } from "react";
 import { getApiUrl } from "@/lib/api-url";
 
 import {
+  AlertTriangle,
   Blocks,
+  CalendarDays,
   CheckCircle2,
   ClipboardList,
   Clock3,
   Code2,
   Grip,
+  History,
   ListTodo,
   RefreshCw,
+  Save,
   Search,
+  X,
   XCircle,
 } from "lucide-react";
 
@@ -35,6 +40,8 @@ type WebsiteRequirement = {
   websiteType: string;
   budget: string;
   timeline: string;
+  estimatedCompletionDate: string | null;
+  statusChangeReason: string | null;
   status: RequirementStatus;
   createdAt: string;
   updatedAt: string;
@@ -52,8 +59,52 @@ type StatusUpdateResponse = {
   data?: {
     id?: unknown;
     status?: unknown;
+    statusChangeReason?: unknown;
     updatedAt?: unknown;
   };
+};
+
+type TaskStatusHistoryEntry = {
+  id: string;
+  fromStatus: RequirementStatus | null;
+  toStatus: RequirementStatus;
+  reason: string | null;
+  changedAt: string;
+  changedBy: { fullName: string } | null;
+};
+
+type TaskDetails = WebsiteRequirement & {
+  pageCount: string;
+  features: string[];
+  domainStatus: string;
+  hostingStatus: string;
+  contentStatus: string;
+  designPreference: string;
+  additionalRequirements: string | null;
+  statusHistory: TaskStatusHistoryEntry[];
+};
+
+type TaskDetailsResponse = {
+  success: boolean;
+  message?: string;
+  data?: unknown;
+};
+
+type EstimatedDateUpdateResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    id?: unknown;
+    estimatedCompletionDate?: unknown;
+  };
+};
+
+type PendingStatusChange = {
+  id: string;
+  referenceNumber: string;
+  fromStatus: RequirementStatus;
+  toStatus: RequirementStatus;
+  reason: string;
 };
 
 const requirementStatuses: RequirementStatus[] = [
@@ -99,9 +150,58 @@ function isWebsiteRequirement(value: unknown): value is WebsiteRequirement {
     typeof requirement.websiteType === "string" &&
     typeof requirement.budget === "string" &&
     typeof requirement.timeline === "string" &&
+    (typeof requirement.estimatedCompletionDate === "string" ||
+      requirement.estimatedCompletionDate === null) &&
+    (typeof requirement.statusChangeReason === "string" ||
+      requirement.statusChangeReason === null) &&
     isRequirementStatus(requirement.status) &&
     typeof requirement.createdAt === "string" &&
     typeof requirement.updatedAt === "string"
+  );
+}
+
+function isTaskStatusHistoryEntry(
+  value: unknown,
+): value is TaskStatusHistoryEntry {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const entry = value as Record<string, unknown>;
+  const changedBy = entry.changedBy;
+
+  return (
+    typeof entry.id === "string" &&
+    (entry.fromStatus === null || isRequirementStatus(entry.fromStatus)) &&
+    isRequirementStatus(entry.toStatus) &&
+    (typeof entry.reason === "string" || entry.reason === null) &&
+    typeof entry.changedAt === "string" &&
+    (changedBy === null ||
+      (typeof changedBy === "object" &&
+        changedBy !== null &&
+        "fullName" in changedBy &&
+        typeof changedBy.fullName === "string"))
+  );
+}
+
+function isTaskDetails(value: unknown): value is TaskDetails {
+  if (!isWebsiteRequirement(value)) {
+    return false;
+  }
+
+  const details = value as Record<string, unknown>;
+  return (
+    typeof details.pageCount === "string" &&
+    Array.isArray(details.features) &&
+    details.features.every((feature) => typeof feature === "string") &&
+    typeof details.domainStatus === "string" &&
+    typeof details.hostingStatus === "string" &&
+    typeof details.contentStatus === "string" &&
+    typeof details.designPreference === "string" &&
+    (typeof details.additionalRequirements === "string" ||
+      details.additionalRequirements === null) &&
+    Array.isArray(details.statusHistory) &&
+    details.statusHistory.every(isTaskStatusHistoryEntry)
   );
 }
 
@@ -119,6 +219,47 @@ function formatDate(value: string) {
   }).format(date);
 }
 
+function formatEstimatedDate(value: string | null) {
+  if (!value) {
+    return "Not set";
+  }
+
+  const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function statusTitle(status: RequirementStatus | null) {
+  if (!status) {
+    return "Submitted";
+  }
+
+  return columns.find((column) => column.id === status)?.title ?? status;
+}
+
 export default function AdminTasksPage() {
   const [requirements, setRequirements] = useState<WebsiteRequirement[]>([]);
   const [search, setSearch] = useState("");
@@ -127,7 +268,22 @@ export default function AdminTasksPage() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<{
+    message: string;
+    tone: "success" | "warning";
+  } | null>(null);
+  const [pendingStatusChange, setPendingStatusChange] =
+    useState<PendingStatusChange | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [taskDetails, setTaskDetails] = useState<TaskDetails | null>(null);
+  const [taskDetailsTab, setTaskDetailsTab] = useState<"details" | "history">(
+    "details",
+  );
+  const [taskDetailsLoading, setTaskDetailsLoading] = useState(false);
+  const [taskDetailsError, setTaskDetailsError] = useState("");
+  const [estimatedDateDraft, setEstimatedDateDraft] = useState("");
+  const [isSavingEstimatedDate, setIsSavingEstimatedDate] = useState(false);
+  const [detailsRefreshKey, setDetailsRefreshKey] = useState(0);
 
   const loadRequirements = useCallback(async () => {
     setIsLoading(true);
@@ -177,6 +333,71 @@ export default function AdminTasksPage() {
     void loadRequirements();
   }, [loadRequirements]);
 
+  useEffect(() => {
+    if (!selectedTaskId) {
+      setTaskDetails(null);
+      setTaskDetailsLoading(false);
+      return;
+    }
+
+    const taskId = selectedTaskId;
+    let active = true;
+    setTaskDetails(null);
+    setTaskDetailsLoading(true);
+    setTaskDetailsError("");
+
+    async function loadTaskDetails() {
+      try {
+        const response = await fetch(
+          `${getApiUrl()}/api/v1/admin/quotes/${encodeURIComponent(taskId)}`,
+          {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+          },
+        );
+        const result = (await response.json()) as TaskDetailsResponse;
+
+        if (response.status === 401) {
+          window.location.assign("/login");
+          throw new Error("Your session has expired. Please log in again.");
+        }
+
+        if (
+          !response.ok ||
+          !result.success ||
+          !isTaskDetails(result.data)
+        ) {
+          throw new Error(result.message || "Unable to load task details.");
+        }
+
+        if (active) {
+          setTaskDetails(result.data);
+          setEstimatedDateDraft(
+            result.data.estimatedCompletionDate?.slice(0, 10) ?? "",
+          );
+        }
+      } catch (loadError) {
+        if (active) {
+          setTaskDetailsError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load task details.",
+          );
+        }
+      } finally {
+        if (active) {
+          setTaskDetailsLoading(false);
+        }
+      }
+    }
+
+    void loadTaskDetails();
+    return () => {
+      active = false;
+    };
+  }, [selectedTaskId, detailsRefreshKey]);
+
   const visibleRequirements = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -217,25 +438,92 @@ export default function AdminTasksPage() {
     [requirements],
   );
 
-  function notify(message: string) {
-    setToast(message);
-    window.setTimeout(() => setToast(""), 10000);
+  const fromStatusTitle = columns.find(
+    (column) => column.id === pendingStatusChange?.fromStatus,
+  )?.title;
+  const toStatusTitle = columns.find(
+    (column) => column.id === pendingStatusChange?.toStatus,
+  )?.title;
+  const isMovingToCancelled =
+    pendingStatusChange?.toStatus === "CANCELLED";
+
+  function notify(message: string, tone: "success" | "warning" = "success") {
+    setToast({ message, tone });
+    window.setTimeout(() => setToast(null), 10000);
   }
 
-  async function moveRequirement(id: string, status: RequirementStatus) {
+  function confirmStatusChange() {
+    if (!pendingStatusChange) {
+      return;
+    }
+
+    const reason = pendingStatusChange.reason.trim();
+    if (!reason) {
+      return;
+    }
+
+    setPendingStatusChange(null);
+    void moveRequirement(
+      pendingStatusChange.id,
+      pendingStatusChange.toStatus,
+      reason,
+    );
+  }
+
+  async function moveRequirement(
+    id: string,
+    status: RequirementStatus,
+    statusChangeReason?: string,
+  ) {
     const requirement = requirements.find((item) => item.id === id);
 
     if (!requirement || requirement.status === status || updatingId) {
       return;
     }
 
+    const requiresReason =
+      requirement.status !== status &&
+      (requirement.status === "CANCELLED" || status === "CANCELLED");
+    let statusChangeReasonToSave: string | undefined;
+    if (requiresReason) {
+      statusChangeReasonToSave = statusChangeReason?.trim();
+      if (!statusChangeReasonToSave) {
+        setDraggedId(null);
+        setDropTarget(null);
+        setPendingStatusChange({
+          id,
+          referenceNumber: requirement.referenceNumber,
+          fromStatus: requirement.status,
+          toStatus: status,
+          reason: statusChangeReason ?? "",
+        });
+        return;
+      }
+    }
+
+    const statusUpdate: {
+      status: RequirementStatus;
+      statusChangeReason?: string;
+    } = { status };
+    if (statusChangeReasonToSave) {
+      statusUpdate.statusChangeReason = statusChangeReasonToSave;
+    }
+
     const previousStatus = requirement.status;
+    const previousStatusChangeReason = requirement.statusChangeReason;
     setUpdatingId(id);
     setError("");
     setDraggedId(null);
     setDropTarget(null);
     setRequirements((current) =>
-      current.map((item) => (item.id === id ? { ...item, status } : item)),
+      current.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              ...statusUpdate,
+            }
+          : item,
+      ),
     );
 
     try {
@@ -247,13 +535,15 @@ export default function AdminTasksPage() {
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ status }),
+          body: JSON.stringify(statusUpdate),
         },
       );
 
       const result = (await response.json()) as StatusUpdateResponse;
       const updatedRequirement = result.data;
       const updatedStatus = updatedRequirement?.status;
+      const updatedStatusChangeReason =
+        updatedRequirement?.statusChangeReason;
 
       if (response.status === 401) {
         window.location.assign("/login");
@@ -265,7 +555,9 @@ export default function AdminTasksPage() {
         !result.success ||
         !updatedRequirement ||
         updatedRequirement.id !== id ||
-        !isRequirementStatus(updatedStatus)
+        !isRequirementStatus(updatedStatus) ||
+        (typeof updatedStatusChangeReason !== "string" &&
+          updatedStatusChangeReason !== null)
       ) {
         throw new Error(result.message || "Unable to update requirement status.");
       }
@@ -276,6 +568,7 @@ export default function AdminTasksPage() {
             ? {
                 ...item,
                 status: updatedStatus,
+                statusChangeReason: updatedStatusChangeReason,
                 updatedAt:
                   typeof updatedRequirement.updatedAt === "string"
                     ? updatedRequirement.updatedAt
@@ -284,11 +577,22 @@ export default function AdminTasksPage() {
             : item,
         ),
       );
-      notify("Requirement status updated");
+      if (updatedStatus === "CANCELLED") {
+        notify("Task moved to Cancelled State", "warning");
+      } else {
+        notify(`Task updated to ${updatedStatus} State`);
+      }
+      setDetailsRefreshKey((current) => current + 1);
     } catch (updateError) {
       setRequirements((current) =>
         current.map((item) =>
-          item.id === id ? { ...item, status: previousStatus } : item,
+          item.id === id
+            ? {
+                ...item,
+                status: previousStatus,
+                statusChangeReason: previousStatusChangeReason,
+              }
+            : item,
         ),
       );
       setError(
@@ -298,6 +602,79 @@ export default function AdminTasksPage() {
       );
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function saveEstimatedDate() {
+    if (!taskDetails || isSavingEstimatedDate) {
+      return;
+    }
+
+    const id = taskDetails.id;
+    setIsSavingEstimatedDate(true);
+    setTaskDetailsError("");
+
+    try {
+      const response = await fetch(
+        `${getApiUrl()}/api/v1/admin/quotes/${encodeURIComponent(id)}/estimated-completion-date`,
+        {
+          method: "PATCH",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            estimatedCompletionDate: estimatedDateDraft || null,
+          }),
+        },
+      );
+      const result =
+        (await response.json()) as EstimatedDateUpdateResponse;
+      const updatedTask = result.data;
+      const updatedDate = updatedTask?.estimatedCompletionDate;
+
+      if (response.status === 401) {
+        window.location.assign("/login");
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      if (
+        !response.ok ||
+        !result.success ||
+        updatedTask?.id !== id ||
+        (typeof updatedDate !== "string" && updatedDate !== null)
+      ) {
+        throw new Error(
+          result.message || "Unable to update the estimated completion date.",
+        );
+      }
+
+      setRequirements((current) =>
+        current.map((item) =>
+          item.id === id
+            ? { ...item, estimatedCompletionDate: updatedDate }
+            : item,
+        ),
+      );
+      setTaskDetails((current) =>
+        current?.id === id
+          ? { ...current, estimatedCompletionDate: updatedDate }
+          : current,
+      );
+      if (selectedTaskId === id) {
+        setEstimatedDateDraft(updatedDate?.slice(0, 10) ?? "");
+      }
+      notify("Estimated completion date saved.");
+    } catch (saveError) {
+      if (selectedTaskId === id) {
+        setTaskDetailsError(
+          saveError instanceof Error
+            ? saveError.message
+            : "Unable to update the estimated completion date.",
+        );
+      }
+    } finally {
+      setIsSavingEstimatedDate(false);
     }
   }
 
@@ -421,7 +798,29 @@ export default function AdminTasksPage() {
                           key={requirement.id}
                           className={`task-card ${
                             draggedId === requirement.id ? "dragging" : ""
-                          } ${updatingId === requirement.id ? "updating" : ""}`}
+                          } ${updatingId === requirement.id ? "updating" : ""} ${
+                            selectedTaskId === requirement.id
+                              ? "selected"
+                              : ""
+                          }`}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Open details for ${requirement.referenceNumber}`}
+                          onClick={() => {
+                            setSelectedTaskId(requirement.id);
+                            setTaskDetailsTab("details");
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              event.target !== event.currentTarget ||
+                              (event.key !== "Enter" && event.key !== " ")
+                            ) {
+                              return;
+                            }
+                            event.preventDefault();
+                            setSelectedTaskId(requirement.id);
+                            setTaskDetailsTab("details");
+                          }}
                           draggable={updatingId !== requirement.id}
                           onDragStart={(event) => {
                             setDraggedId(requirement.id);
@@ -452,10 +851,6 @@ export default function AdminTasksPage() {
                                 <Code2 size={14} />
                                 {requirement.websiteType}
                               </span>
-                              <span className="date-label">
-                                <ClipboardList size={15} />
-                                {formatDate(requirement.createdAt)}
-                              </span>
                             </div>
                             <p className="requirement-email">
                               {requirement.email}
@@ -463,32 +858,6 @@ export default function AdminTasksPage() {
                             <p className="requirement-estimate">
                               {requirement.budget} · {requirement.timeline}
                             </p>
-                            <label className="task-status-control">
-                              <span>Move to</span>
-                              <select
-                                aria-label={`Move ${requirement.referenceNumber} to status`}
-                                value={requirement.status}
-                                disabled={updatingId !== null}
-                                onChange={(event) => {
-                                  const status = event.currentTarget.value;
-                                  if (isRequirementStatus(status)) {
-                                    void moveRequirement(
-                                      requirement.id,
-                                      status,
-                                    );
-                                  }
-                                }}
-                              >
-                                {columns.map((statusColumn) => (
-                                  <option
-                                    key={statusColumn.id}
-                                    value={statusColumn.id}
-                                  >
-                                    {statusColumn.title}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
                           </div>
                           <span
                             className="drag-handle"
@@ -513,10 +882,366 @@ export default function AdminTasksPage() {
             </div>
           )}
         </section>
+        {selectedTaskId && (
+          <>
+            <button
+              className="task-details-scrim"
+              type="button"
+              aria-label="Close task details"
+              onClick={() => setSelectedTaskId(null)}
+            />
+            <aside className="task-details-pane" aria-label="Task details">
+              <div className="task-details-nav">
+                <header className="task-details-header">
+                  <div>
+                    <span>Task workspace</span>
+                    <h2>
+                      {taskDetails?.referenceNumber ??
+                        requirements.find((item) => item.id === selectedTaskId)
+                          ?.referenceNumber ??
+                        "Task details"}
+                    </h2>
+                    {taskDetails && <p>{taskDetails.fullName}</p>}
+                  </div>
+                  <button
+                    className="task-details-close"
+                    type="button"
+                    aria-label="Close task details"
+                    onClick={() => setSelectedTaskId(null)}
+                  >
+                    <X size={19} />
+                  </button>
+                </header>
+                <nav
+                  className="task-details-tabs"
+                  role="tablist"
+                  aria-label="Task sections"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={taskDetailsTab === "details"}
+                    className={taskDetailsTab === "details" ? "active" : ""}
+                    onClick={() => setTaskDetailsTab("details")}
+                  >
+                    <ClipboardList size={16} />
+                    Details
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={taskDetailsTab === "history"}
+                    className={taskDetailsTab === "history" ? "active" : ""}
+                    onClick={() => setTaskDetailsTab("history")}
+                  >
+                    <History size={16} />
+                    History
+                    {taskDetails && (
+                      <span>{taskDetails.statusHistory.length}</span>
+                    )}
+                  </button>
+                </nav>
+              </div>
+              <div className="task-details-body">
+                {taskDetailsLoading && (
+                  <p className="task-details-state" role="status">
+                    Loading task details...
+                  </p>
+                )}
+                {taskDetailsError && (
+                  <p className="task-details-error" role="alert">
+                    {taskDetailsError}
+                  </p>
+                )}
+                {taskDetails &&
+                  !taskDetailsLoading &&
+                  taskDetailsTab === "details" && (
+                    <>
+                      <section className="task-detail-section">
+                        <h3>Customer</h3>
+                        <div className="task-detail-field">
+                          <span>Name</span>
+                          <strong>{taskDetails.fullName}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Company</span>
+                          <strong>{taskDetails.companyName || "Not provided"}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Email</span>
+                          <a href={`mailto:${taskDetails.email}`}>
+                            {taskDetails.email}
+                          </a>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Phone</span>
+                          <a href={`tel:${taskDetails.phone}`}>
+                            {taskDetails.phone}
+                          </a>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Submitted</span>
+                          <strong>{formatDate(taskDetails.createdAt)}</strong>
+                        </div>
+                      </section>
+                      <div
+                        className={`task-detail-status ${
+                          taskDetails.status === "CANCELLED" ? "cancelled" : ""
+                        }`}
+                      >
+                        <span>Current status</span>
+                        <strong>
+                          {statusTitle(taskDetails.status)}
+                        </strong>
+                      </div>
+                      <label className="task-detail-status-control">
+                        <span>Move to</span>
+                        <select
+                          aria-label={`Move ${taskDetails.referenceNumber} to status`}
+                          value={taskDetails.status}
+                          disabled={updatingId !== null}
+                          onChange={(event) => {
+                            const status = event.currentTarget.value;
+                            if (isRequirementStatus(status)) {
+                              void moveRequirement(taskDetails.id, status);
+                            }
+                          }}
+                        >
+                          {columns.map((statusColumn) => (
+                            <option
+                              key={statusColumn.id}
+                              value={statusColumn.id}
+                            >
+                              {statusColumn.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <section className="task-detail-section">
+                        <h3>Project</h3>
+                        <div className="task-detail-field">
+                          <span>Website type</span>
+                          <strong>{taskDetails.websiteType}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Pages</span>
+                          <strong>{taskDetails.pageCount}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Features</span>
+                          <strong>{taskDetails.features.join(", ")}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Budget</span>
+                          <strong>{taskDetails.budget}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Requested timeline</span>
+                          <strong>{taskDetails.timeline}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Domain</span>
+                          <strong>{taskDetails.domainStatus}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Hosting</span>
+                          <strong>{taskDetails.hostingStatus}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Content</span>
+                          <strong>{taskDetails.contentStatus}</strong>
+                        </div>
+                        <div className="task-detail-field">
+                          <span>Design preference</span>
+                          <strong>{taskDetails.designPreference}</strong>
+                        </div>
+                        <div className="task-detail-field detail-field-block">
+                          <span>Additional requirements</span>
+                          <strong>
+                            {taskDetails.additionalRequirements ||
+                              "None provided"}
+                          </strong>
+                        </div>
+                        {taskDetails.statusChangeReason && (
+                          <div className="task-detail-field detail-field-block">
+                            <span>Status change reason</span>
+                            <strong>{taskDetails.statusChangeReason}</strong>
+                          </div>
+                        )}
+                      </section>
+                      <section className="task-detail-section estimate-date-section">
+                        <h3>Estimated completion</h3>
+                        <p>
+                          Optional. New requests default to five days after
+                          submission.
+                        </p>
+                        <label>
+                          <span>Estimation date</span>
+                          <input
+                            type="date"
+                            value={estimatedDateDraft}
+                            onChange={(event) =>
+                              setEstimatedDateDraft(event.target.value)
+                            }
+                          />
+                        </label>
+                        <div className="estimated-date-current">
+                          <CalendarDays size={15} />
+                          Current:{" "}
+                          {formatEstimatedDate(
+                            taskDetails.estimatedCompletionDate,
+                          )}
+                        </div>
+                        <button
+                          className="save-estimated-date"
+                          type="button"
+                          disabled={
+                            isSavingEstimatedDate ||
+                            estimatedDateDraft ===
+                              (taskDetails.estimatedCompletionDate?.slice(
+                                0,
+                                10,
+                              ) ?? "")
+                          }
+                          onClick={() => void saveEstimatedDate()}
+                        >
+                          <Save size={16} />
+                          {isSavingEstimatedDate ? "Saving..." : "Save date"}
+                        </button>
+                      </section>
+                    </>
+                  )}
+                {taskDetails &&
+                  !taskDetailsLoading &&
+                  taskDetailsTab === "history" && (
+                    <section className="task-history-section">
+                      <h3>Status history</h3>
+                      {taskDetails.statusHistory.length === 0 ? (
+                        <p className="task-details-state">
+                          No status changes have been recorded for this task.
+                        </p>
+                      ) : (
+                        <ol className="task-history-list">
+                          {taskDetails.statusHistory.map((entry) => (
+                            <li key={entry.id}>
+                              <span className="task-history-marker" />
+                              <div>
+                                <strong>
+                                  {entry.fromStatus
+                                    ? `${statusTitle(entry.fromStatus)} → ${statusTitle(entry.toStatus)}`
+                                    : `Request submitted · ${statusTitle(entry.toStatus)}`}
+                                </strong>
+                                <time dateTime={entry.changedAt}>
+                                  {formatDateTime(entry.changedAt)}
+                                </time>
+                                <span className="task-history-actor">
+                                  {entry.changedBy?.fullName ??
+                                    (entry.fromStatus
+                                      ? "System"
+                                      : "Customer")}
+                                </span>
+                                {entry.reason && (
+                                  <p className="task-history-reason">
+                                    <b>Reason</b>
+                                    {entry.reason}
+                                  </p>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                    </section>
+                  )}
+              </div>
+            </aside>
+          </>
+        )}
+        {pendingStatusChange && (
+          <div className="modal-backdrop status-change-backdrop">
+            <section
+              className="task-modal status-change-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="status-change-title"
+            >
+              <div className="modal-head">
+                <div>
+                  <span className="modal-kicker status-change-kicker">
+                    STATUS CHANGE WARNING
+                  </span>
+                  <h2 id="status-change-title">
+                    {isMovingToCancelled
+                      ? "Move task to Cancelled?"
+                      : "Move task out of Cancelled?"}
+                  </h2>
+                  <p>
+                    {pendingStatusChange.referenceNumber} will move from{" "}
+                    {fromStatusTitle ?? pendingStatusChange.fromStatus} to{" "}
+                    {toStatusTitle ?? pendingStatusChange.toStatus}.
+                  </p>
+                </div>
+              </div>
+              <div className="status-change-warning" role="alert">
+                <AlertTriangle size={19} />
+                <p>
+                  Enter a reason to continue. It will be saved with this task.
+                </p>
+              </div>
+              <label className="status-change-reason">
+                <span>Reason for status change</span>
+                <textarea
+                  autoFocus
+                  required
+                  rows={4}
+                  maxLength={1000}
+                  value={pendingStatusChange.reason}
+                  placeholder="Explain why this task is moving to or from Cancelled..."
+                  onChange={(event) =>
+                    setPendingStatusChange((current) =>
+                      current
+                        ? { ...current, reason: event.target.value }
+                        : current,
+                    )
+                  }
+                />
+              </label>
+              <p className="status-change-help">
+                A reason is required for transitions into or out of Cancelled
+                and will remain available on the task.
+              </p>
+              <div className="modal-actions">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => setPendingStatusChange(null)}
+                >
+                  Keep current state
+                </button>
+                <button
+                  className="confirm-status-change-button"
+                  type="button"
+                  disabled={!pendingStatusChange.reason.trim()}
+                  onClick={confirmStatusChange}
+                >
+                  Confirm status change
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
         {toast && (
-          <div className="toast" role="status">
-            <CheckCircle2 size={17} />
-            {toast}
+          <div
+            className={`toast${toast.tone === "warning" ? " toast-warning" : ""}`}
+            role="status"
+          >
+            {toast.tone === "warning" ? (
+              <AlertTriangle size={17} />
+            ) : (
+              <CheckCircle2 size={17} />
+            )}
+            {toast.message}
           </div>
         )}
       </main>

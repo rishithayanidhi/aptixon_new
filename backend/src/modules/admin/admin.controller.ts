@@ -5,10 +5,14 @@ import {
   AdminServiceError,
   getAllQuotes,
   getQuoteById,
+  updateQuoteEstimatedDate,
   updateQuoteStatus,
 } from "./admin.services";
 
-import type { QuoteStatus } from "./admin.schema";
+import type {
+  UpdateQuoteEstimatedDateInput,
+  UpdateQuoteStatusInput,
+} from "./admin.schema";
 
 function handleAdminError(error: unknown, next: (error?: unknown) => void) {
   if (error instanceof AdminServiceError) {
@@ -80,14 +84,57 @@ export const updateQuoteStatusController: RequestHandler = async (
   next
 ) => {
   try {
+    const { status, statusChangeReason } =
+      req.body as UpdateQuoteStatusInput;
+    if (!req.authUser) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required.",
+      });
+    }
+
     const quote = await updateQuoteStatus(
       req.params.id as string,
-      (req.body as { status: QuoteStatus }).status
+      status,
+      req.authUser.id,
+      statusChangeReason,
     );
 
     return res.status(200).json({
       success: true,
       message: "Quote status updated successfully.",
+      data: quote,
+    });
+  } catch (error) {
+    const handled = handleAdminError(error, next);
+
+    if (handled) {
+      return res.status(handled.statusCode).json({
+        success: false,
+        message: handled.message,
+      });
+    }
+  }
+};
+
+export const updateQuoteEstimatedDateController: RequestHandler = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const { estimatedCompletionDate } =
+      req.body as UpdateQuoteEstimatedDateInput;
+    const quote = await updateQuoteEstimatedDate(
+      req.params.id as string,
+      estimatedCompletionDate
+        ? new Date(`${estimatedCompletionDate}T00:00:00.000Z`)
+        : null,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Estimated completion date updated successfully.",
       data: quote,
     });
   } catch (error) {
