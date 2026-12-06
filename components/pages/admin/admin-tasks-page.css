@@ -220,6 +220,12 @@ button {
   background: transparent;
   padding: 0;
 }
+.sports-workspace-host {
+  min-height: calc(100svh - 76px);
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
 .task-details-scrim {
   display: none;
 }
@@ -1542,7 +1548,8 @@ button {
     min-height: calc(100svh - 68px);
   }
   .admin-board-workspace,
-  .eventra-workspace-host {
+  .eventra-workspace-host,
+  .sports-workspace-host {
     min-height: calc(100svh - 68px);
   }
 }
@@ -1594,6 +1601,9 @@ button {
     padding: 24px 10px 25px;
   }
   .eventra-workspace-host {
+    min-height: calc(100svh - 68px);
+  }
+  .sports-workspace-host {
     min-height: calc(100svh - 68px);
   }
   .app-shell {

@@ -1,0 +1,464 @@
+.sports-page-content .business-service-layout {
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+}
+
+.sports-page-content .business-service-list {
+  min-width: 0;
+}
+
+.sports-public-events {
+  padding: 72px 0 78px;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(53, 111, 190, 0.06), transparent 34%),
+    #f8fbff;
+}
+
+.sports-public-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.sports-public-heading h2 {
+  margin: 0;
+  color: #172b48;
+  font:
+    800 clamp(28px, 4vw, 38px) / 1.15 "Manrope",
+    sans-serif;
+  letter-spacing: -1px;
+}
+
+.sports-public-heading p {
+  margin: 9px 0 0;
+  color: #6d7b8f;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.sports-public-heading-mark {
+  display: grid;
+  width: 57px;
+  height: 57px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #3269af;
+  background: #eaf3ff;
+  border: 1px solid #dceaff;
+  border-radius: 16px;
+}
+
+.sports-public-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sports-public-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 21px;
+  background: #fff;
+  border: 1px solid #e1eaf5;
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(20, 45, 80, 0.045);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.sports-public-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(20, 45, 80, 0.09);
+}
+
+.sports-public-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sports-public-sport {
+  display: inline-flex;
+  max-width: 65%;
+  overflow: hidden;
+  padding: 5px 9px;
+  color: #2f65a6;
+  background: #edf5ff;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sports-public-card-top > span:last-child {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.sports-public-card-top > span.registration-open {
+  color: #278454;
+}
+
+.sports-public-card-top > span.closed {
+  color: #858695;
+}
+
+.sports-public-card h3 {
+  margin: 16px 0 7px;
+  color: #1d2e47;
+  font-size: 18px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sports-public-description {
+  display: -webkit-box;
+  min-height: 42px;
+  margin: 0;
+  overflow: hidden;
+  color: #6c7b8e;
+  font-size: 12px;
+  line-height: 1.65;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.sports-public-meta {
+  display: grid;
+  gap: 9px;
+  margin-top: 17px;
+  padding-top: 14px;
+  border-top: 1px solid #edf1f6;
+}
+
+.sports-public-meta span {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #5e6f84;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.sports-public-meta svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #467bb8;
+}
+
+.sports-register-button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: auto;
+  padding: 0 14px;
+  color: #fff;
+  background: linear-gradient(110deg, #3979c1, #2d62a2);
+  border: 0;
+  border-radius: 9px;
+  box-shadow: 0 5px 13px rgba(45, 98, 162, 0.18);
+  font-size: 12px;
+  font-weight: 750;
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.sports-public-card > .sports-register-button {
+  margin-top: 18px;
+}
+
+.sports-register-button:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.sports-register-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.sports-public-state,
+.sports-public-empty {
+  padding: 28px 18px;
+  color: #6f7d90;
+  background: #fff;
+  border: 1px solid #e1eaf5;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.sports-public-state.error {
+  color: #9e404a;
+}
+
+.sports-public-state.error p {
+  margin: 0 0 12px;
+}
+
+.sports-public-state.error button {
+  padding: 9px 14px;
+  color: #fff;
+  background: #9e404a;
+  border: 0;
+  border-radius: 7px;
+  font-weight: 700;
+}
+
+.sports-public-empty {
+  display: flex;
+  min-height: 170px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #467bb8;
+}
+
+.sports-public-empty strong {
+  margin-top: 10px;
+  color: #243b58;
+  font-size: 14px;
+}
+
+.sports-public-empty p {
+  margin: 6px 0 0;
+  color: #748196;
+  font-size: 12px;
+}
+
+.sports-registration-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 29, 48, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+.sports-registration-dialog {
+  width: min(520px, 100%);
+  max-height: min(780px, calc(100vh - 40px));
+  overflow-y: auto;
+  padding: 23px;
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 16px;
+  box-shadow: 0 24px 70px rgba(10, 25, 45, 0.3);
+}
+
+.sports-registration-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.sports-registration-header h3 {
+  margin: 12px 0 0;
+  color: #1d2e47;
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+
+.sports-registration-header p {
+  margin: 6px 0 0;
+  color: #718096;
+  font-size: 11px;
+}
+
+.sports-registration-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #657187;
+  background: #fff;
+  border: 1px solid #e2e7ee;
+  border-radius: 9px;
+}
+
+.sports-registration-close:hover {
+  color: #2d62a2;
+  border-color: #c9d9ed;
+  background: #f7fbff;
+}
+
+.sports-registration-close:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.sports-registration-form {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px;
+}
+
+.sports-registration-form label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+
+.sports-registration-form label > span {
+  color: #444f60;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.sports-registration-form small {
+  color: #959ba6;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.sports-registration-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 10px 11px;
+  color: #26364b;
+  background: #fcfdff;
+  border: 1px solid #dfe5ed;
+  border-radius: 8px;
+  outline: none;
+  font-size: 12px;
+}
+
+.sports-registration-form input:focus {
+  border-color: #79a5d6;
+  box-shadow: 0 0 0 3px rgba(57, 121, 193, 0.11);
+}
+
+.sports-registration-error {
+  margin: 0;
+  color: #ad3744;
+  font-size: 11px;
+}
+
+.sports-registration-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  padding-top: 5px;
+}
+
+.sports-registration-actions .sports-register-button {
+  margin: 0;
+}
+
+.sports-registration-cancel {
+  min-height: 39px;
+  padding: 0 13px;
+  color: #666f7d;
+  background: #fff;
+  border: 1px solid #e1e5eb;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sports-registration-cancel:hover {
+  background: #f7f9fc;
+}
+
+.sports-registration-cancel:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.sports-registration-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 12px 5px;
+  color: #3a78ba;
+  text-align: center;
+}
+
+.sports-registration-success strong {
+  margin-top: 13px;
+  color: #243b58;
+  font-size: 15px;
+}
+
+.sports-registration-success p {
+  margin: 7px 0 0;
+  color: #748196;
+  font-size: 12px;
+}
+
+.sports-registration-success .sports-register-button {
+  min-width: 110px;
+  margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .sports-page-content .business-service-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .sports-public-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .sports-public-events {
+    padding: 52px 0 58px;
+  }
+
+  .sports-public-heading {
+    align-items: flex-start;
+    margin-bottom: 21px;
+  }
+
+  .sports-public-heading .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1.2px;
+  }
+
+  .sports-public-heading p {
+    font-size: 12px;
+  }
+
+  .sports-public-heading-mark {
+    width: 43px;
+    height: 43px;
+    border-radius: 12px;
+  }
+
+  .sports-public-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .sports-public-card {
+    padding: 17px;
+  }
+
+  .sports-registration-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .sports-registration-dialog {
+    width: 100%;
+    max-height: 92vh;
+    padding: 20px 16px calc(17px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+  }
+}

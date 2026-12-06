@@ -92,6 +92,42 @@ model EventraEvent {
   @@index([published, startsAt])
 }
 
+model SportsEvent {
+  id             String    @id @default(uuid()) @db.Uuid
+  title          String    @db.VarChar(150)
+  sport          String    @db.VarChar(80)
+  playersPerTeam Int
+  ageCategory    String    @db.VarChar(80)
+  state          String    @db.VarChar(100)
+  gameArea       String    @db.VarChar(200)
+  description    String    @db.Text
+  published      Boolean   @default(true)
+  startsAt       DateTime  @db.Timestamptz(3)
+  endsAt         DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  registrations SportsRegistration[]
+
+  @@index([startsAt])
+  @@index([published, startsAt])
+}
+
+model SportsRegistration {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventId   String   @db.Uuid
+  fullName  String   @db.VarChar(150)
+  email     String   @db.VarChar(255)
+  phone     String   @db.VarChar(30)
+  teamName  String?  @db.VarChar(150)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  event SportsEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, email])
+  @@index([eventId, createdAt])
+}
+
 enum UserRole {
   USER
   ADMIN

@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { getApiUrl } from "@/lib/api-url";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
 import EventraAdminDashboard from "./eventra-admin-dashboard";
+import SportsAdminDashboard from "./sports-admin-dashboard";
 
 import {
   AlertTriangle,
@@ -778,10 +779,12 @@ export default function AdminTasksPage() {
           className={`main-area ${
             activeVenture === "eventra"
               ? "eventra-workspace-host"
-              : "admin-board-workspace"
+              : activeVenture === "sports"
+                ? "sports-workspace-host"
+                : "admin-board-workspace"
           }`}
         >
-          {activeVenture !== "eventra" && (
+          {activeVenture === "infotech" && (
             <div
               className={`admin-workspace-heading ${activeVenture}-workspace-banner`}
             >
@@ -856,6 +859,12 @@ export default function AdminTasksPage() {
 
           {activeVenture === "eventra" ? (
             <EventraAdminDashboard
+              ventureNavigation={
+                <VentureNavigation activeVenture={activeVenture} />
+              }
+            />
+          ) : activeVenture === "sports" ? (
+            <SportsAdminDashboard
               ventureNavigation={
                 <VentureNavigation activeVenture={activeVenture} />
               }
@@ -997,11 +1006,9 @@ export default function AdminTasksPage() {
                     </div>
                     {columnRequirements.length === 0 && (
                       <div className="empty-column">
-                        {activeVenture === "sports"
-                          ? "No sports events"
-                          : isLoading
-                            ? "Refreshing requirements..."
-                            : "No requirements in this stage"}
+                        {isLoading
+                          ? "Refreshing requirements..."
+                          : "No requirements in this stage"}
                       </div>
                     )}
                   </section>
