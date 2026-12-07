@@ -17,12 +17,13 @@ export async function requireAuth(
       return res.status(401).json({
         success: false,
         message: "Authentication required.",
+        code: "AUTH_REQUIRED",
       });
     }
 
-    const user = await getUserFromSession(sessionToken);
+    const session = await getUserFromSession(sessionToken);
 
-    if (!user) {
+    if (!session) {
       res.clearCookie("aptixon_session", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
@@ -33,11 +34,13 @@ export async function requireAuth(
 
       return res.status(401).json({
         success: false,
-        message: "Your session is invalid or has expired. Please log in again.",
+        message: "Your session has expired. Please log in again.",
+        code: "SESSION_EXPIRED",
       });
     }
 
-    req.authUser = user;
+    req.authUser = session.user;
+    req.authSessionExpiresAt = session.expiresAt;
 
     return next();
   } catch (error) {
@@ -56,6 +59,7 @@ export function requireRole(...allowedRoles: UserRole[]) {
       return res.status(401).json({
         success: false,
         message: "Authentication required.",
+        code: "AUTH_REQUIRED",
       });
     }
 

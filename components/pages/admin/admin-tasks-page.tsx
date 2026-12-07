@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { getApiUrl } from "@/lib/api-url";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import { getLoginRedirectHref } from "@/lib/auth";
 import EventraAdminDashboard from "./eventra-admin-dashboard";
 import SportsAdminDashboard from "./sports-admin-dashboard";
 
@@ -58,12 +59,14 @@ type WebsiteRequirement = {
 type RequirementsResponse = {
   success: boolean;
   message?: string;
+  code?: string;
   data?: unknown;
 };
 
 type StatusUpdateResponse = {
   success: boolean;
   message?: string;
+  code?: string;
   data?: {
     id?: unknown;
     status?: unknown;
@@ -95,12 +98,14 @@ type TaskDetails = WebsiteRequirement & {
 type TaskDetailsResponse = {
   success: boolean;
   message?: string;
+  code?: string;
   data?: unknown;
 };
 
 type EstimatedDateUpdateResponse = {
   success: boolean;
   message?: string;
+  code?: string;
   data?: {
     id?: unknown;
     estimatedCompletionDate?: unknown;
@@ -348,7 +353,7 @@ export default function AdminTasksPage() {
       const result = (await response.json()) as RequirementsResponse;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         return;
       }
 
@@ -421,7 +426,7 @@ export default function AdminTasksPage() {
         const result = (await response.json()) as TaskDetailsResponse;
 
         if (response.status === 401) {
-          window.location.assign("/login");
+          window.location.assign(getLoginRedirectHref(result.code));
           throw new Error("Your session has expired. Please log in again.");
         }
 
@@ -633,7 +638,7 @@ export default function AdminTasksPage() {
         updatedRequirement?.statusChangeReason;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 
@@ -724,7 +729,7 @@ export default function AdminTasksPage() {
       const updatedDate = updatedTask?.estimatedCompletionDate;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 

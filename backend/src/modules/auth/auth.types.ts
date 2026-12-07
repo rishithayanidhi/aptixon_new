@@ -12,6 +12,7 @@ declare global {
   namespace Express {
     interface Request {
       authUser?: AuthenticatedUser;
+      authSessionExpiresAt?: Date;
     }
   }
 }

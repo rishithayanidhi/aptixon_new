@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
@@ -33,11 +33,28 @@ export default function LoginPage() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const redirectNoticeHandled = useRef(false);
 
   function reportError(errorMessage: string) {
     setMessage(errorMessage);
     showToast(errorMessage, "error");
   }
+
+  useEffect(() => {
+    if (redirectNoticeHandled.current) {
+      return;
+    }
+
+    const reason = new URLSearchParams(window.location.search).get("reason");
+
+    if (reason === "session-expired") {
+      redirectNoticeHandled.current = true;
+      reportError("Your session has expired. Please log in again.");
+    } else if (reason === "login-required") {
+      redirectNoticeHandled.current = true;
+      reportError("Please log in to access the admin workspace.");
+    }
+  }, [showToast]);
 
   function switchMode(register: boolean) {
     setMessage("");
@@ -400,7 +417,7 @@ export default function LoginPage() {
             )}
           </form>
 
-          {!isRegisterMode && (
+          {/* {!isRegisterMode && (
             <>
               <div className="separator">
                 <span />
@@ -417,7 +434,7 @@ export default function LoginPage() {
                 Continue with Google
               </button>
             </>
-          )}
+          )} */}
 
           <p className="registerText">
             {isRegisterMode ? (

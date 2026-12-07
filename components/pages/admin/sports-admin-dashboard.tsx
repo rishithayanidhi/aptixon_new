@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import { getLoginRedirectHref } from "@/lib/auth";
 import { useToast } from "@/components/feedback/toast-provider";
 import "./sports-admin-dashboard.css";
 
@@ -66,6 +67,7 @@ type SportsRegistration = {
 type ApiResponse = {
   success: boolean;
   message?: string;
+  code?: string;
   data?: unknown;
 };
 
@@ -209,7 +211,11 @@ export default function SportsAdminDashboard({
       ])) as [ApiResponse, ApiResponse];
 
       if (eventsResponse.status === 401 || registrationsResponse.status === 401) {
-        window.location.assign("/login");
+        const code =
+          eventsResponse.status === 401
+            ? eventsResult.code
+            : registrationsResult.code;
+        window.location.assign(getLoginRedirectHref(code));
         return;
       }
 
@@ -352,7 +358,7 @@ export default function SportsAdminDashboard({
       const savedEvent = result.data;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 
@@ -424,7 +430,7 @@ export default function SportsAdminDashboard({
       const result = (await response.json()) as ApiResponse;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 
@@ -477,7 +483,7 @@ export default function SportsAdminDashboard({
       const updatedEvent = result.data;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 

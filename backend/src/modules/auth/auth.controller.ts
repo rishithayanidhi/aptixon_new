@@ -7,13 +7,12 @@ import {
   registerUser,
   loginUser,
   revokeSession,
+  SESSION_MAX_DURATION_MS,
 } from "./auth.service";
 
 import type { RegisterInput, LoginInput } from "./auth.schema";
 
 const SESSION_COOKIE_NAME = "aptixon_session";
-
-const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 const cookieOptions = {
   httpOnly: true,
@@ -94,7 +93,7 @@ export async function loginController(
 
     res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
       ...cookieOptions,
-      maxAge: SESSION_DURATION_MS,
+      maxAge: SESSION_MAX_DURATION_MS,
     });
 
     return res.status(200).json({
@@ -141,15 +140,17 @@ export function getCurrentUserController(
   req: Request,
   res: Response
 ) {
-  if (!req.authUser) {
+  if (!req.authUser || !req.authSessionExpiresAt) {
     return res.status(401).json({
       success: false,
       message: "Authentication required.",
+      code: "AUTH_REQUIRED",
     });
   }
 
   return res.status(200).json({
     success: true,
     user: req.authUser,
+    sessionExpiresAt: req.authSessionExpiresAt.toISOString(),
   });
 }

@@ -231,15 +231,18 @@ button {
 }
 .task-details-pane {
   box-sizing: border-box;
+  position: sticky;
+  top: 76px;
+  align-self: flex-start;
   display: flex;
   flex-direction: column;
   width: 410px;
   max-width: 36vw;
   min-width: 340px;
   flex: 0 0 410px;
-  height: calc(100vh - 76px);
-  min-height: calc(100vh - 76px);
-  max-height: calc(100vh - 76px);
+  height: calc(100svh - 76px);
+  min-height: calc(100svh - 76px);
+  max-height: calc(100svh - 76px);
   overflow: hidden;
   background: #fff;
   border-left: 1px solid #e2e9f3;
@@ -1468,7 +1471,7 @@ button {
   .task-details-scrim {
     display: block;
     position: fixed;
-    inset: 72px 0 0;
+    inset: 68px 0 0;
     padding: 0;
     border: 0;
     background: #06173575;
@@ -1476,7 +1479,7 @@ button {
   }
   .task-details-pane {
     position: fixed;
-    top: 72px;
+    top: 68px;
     right: 0;
     bottom: 0;
     width: min(440px, calc(100vw - 76px));
@@ -1555,10 +1558,10 @@ button {
 }
 @media (max-width: 560px) {
   .task-details-scrim {
-    top: 62px;
+    top: 68px;
   }
   .task-details-pane {
-    top: 62px;
+    top: 68px;
     left: 0;
     right: 0;
     width: 100%;

@@ -3,7 +3,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
+import {
+  getLoginRedirectHref,
+  INFOTECH_USER_DASHBOARD_ROUTE,
+} from "@/lib/auth";
 import { getApiUrl } from "@/lib/api-url";
 import { getUiErrorMessage } from "@/lib/ui-errors";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -11,6 +14,7 @@ import AdminTasksPage from "./admin-tasks-page";
 
 interface CurrentUserResponse {
   success: boolean;
+  code?: string;
   user?: {
     id: string;
     email: string;
@@ -39,20 +43,20 @@ export default function AdminKanbanPage() {
           cache: "no-store",
         });
 
+        const result =
+          (await response.json()) as CurrentUserResponse;
+
         if (!response.ok) {
           if (response.status === 401) {
-            router.replace("/login");
+            router.replace(getLoginRedirectHref(result.code));
             return;
           }
 
           throw new Error("Unable to verify your session.");
         }
 
-        const result =
-          (await response.json()) as CurrentUserResponse;
-
         if (!result.success || !result.user) {
-          router.replace("/login");
+          router.replace(getLoginRedirectHref());
           return;
         }
 

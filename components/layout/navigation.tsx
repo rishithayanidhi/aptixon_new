@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Clock3,
   ChevronDown,
   LayoutDashboard,
   LogOut,
@@ -15,6 +16,7 @@ import {
   INFOTECH_LOGIN_HREF,
   INFOTECH_ROUTE,
   INFOTECH_USER_DASHBOARD_ROUTE,
+  getLoginRedirectHref,
 } from "@/lib/auth";
 import { getApiUrl } from "@/lib/api-url";
 import { getUiErrorMessage } from "@/lib/ui-errors";
@@ -29,7 +31,25 @@ interface AuthUser {
 
 interface CurrentUserResponse {
   success: boolean;
+  code?: string;
+  sessionExpiresAt?: string;
   user?: AuthUser;
+}
+
+const SESSION_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+const SESSION_IDLE_WARNING_MS = 2 * 60 * 1000;
+const SESSION_ACTIVITY_PING_INTERVAL_MS = 60 * 1000;
+
+function formatSessionCountdown(seconds: number) {
+  const remaining = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const secondsRemaining = remaining % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+
+  return hours > 0
+    ? `${pad(hours)}:${pad(minutes)}:${pad(secondsRemaining)}`
+    : `${pad(minutes)}:${pad(secondsRemaining)}`;
 }
 
 const links = [
@@ -69,8 +89,18 @@ export function Navigation() {
   const [authChecked, setAuthChecked] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<string | null>(null);
+  const [sessionSecondsRemaining, setSessionSecondsRemaining] = useState<
+    number | null
+  >(null);
+  const [idleSecondsRemaining, setIdleSecondsRemaining] = useState<
+    number | null
+  >(null);
+  const siteHeaderRef = useRef<HTMLElement>(null);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const sessionErrorNotified = useRef(false);
+  const sessionRedirecting = useRef(false);
+  const staySignedInHandler = useRef<() => void>(() => {});
 
   const pathname = usePathname();
 
@@ -95,6 +125,7 @@ export function Navigation() {
         if (active) {
           setAuthChecked(true);
           setUser(null);
+          setSessionExpiresAt(null);
         }
         return;
       }
@@ -110,12 +141,18 @@ export function Navigation() {
           credentials: "include",
           cache: "no-store",
         });
+        const result = (await response.json()) as CurrentUserResponse;
 
         if (!response.ok) {
           if (active) {
             setUser(null);
+            setSessionExpiresAt(null);
             if (response.status === 401) {
               sessionErrorNotified.current = false;
+              if (result.code === "SESSION_EXPIRED") {
+                sessionRedirecting.current = true;
+                window.location.assign(getLoginRedirectHref(result.code));
+              }
             } else if (!sessionErrorNotified.current) {
               sessionErrorNotified.current = true;
               showToast(
@@ -128,13 +165,17 @@ export function Navigation() {
         }
 
         sessionErrorNotified.current = false;
-        const result =
-          (await response.json()) as CurrentUserResponse;
+        sessionRedirecting.current = false;
         const currentUser =
           result.success && result.user ? result.user : null;
 
         if (active) {
           setUser(currentUser);
+          setSessionExpiresAt(
+            currentUser && typeof result.sessionExpiresAt === "string"
+              ? result.sessionExpiresAt
+              : null,
+          );
         }
       } catch (error) {
         console.error("Navigation session check failed:", error);
@@ -163,6 +204,135 @@ export function Navigation() {
       active = false;
     };
   }, [pathname, showToast]);
+
+  useEffect(() => {
+    if (!user || !sessionExpiresAt) {
+      setSessionSecondsRemaining(null);
+      setIdleSecondsRemaining(null);
+      staySignedInHandler.current = () => {};
+      return;
+    }
+
+    const expiresAt = Date.parse(sessionExpiresAt);
+    if (!Number.isFinite(expiresAt)) {
+      setSessionSecondsRemaining(null);
+      setIdleSecondsRemaining(null);
+      return;
+    }
+
+    let lastActivityAt = Date.now();
+    let lastActivityPingAt = Date.now();
+
+    function redirectToLogin() {
+      if (sessionRedirecting.current) {
+        return;
+      }
+
+      sessionRedirecting.current = true;
+      window.location.assign(getLoginRedirectHref("SESSION_EXPIRED"));
+    }
+
+    function refreshServerSession() {
+      lastActivityPingAt = Date.now();
+      void fetch(`${getApiUrl()}/api/v1/auth/me`, {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      })
+        .then((response) => {
+          if (response.status === 401) {
+            redirectToLogin();
+            return;
+          }
+
+          if (!response.ok) {
+            throw new Error("Unable to refresh the active session.");
+          }
+        })
+        .catch((error) => {
+          console.error("Session activity check failed:", error);
+        });
+    }
+
+    function updateCountdowns() {
+      const now = Date.now();
+      const sessionSeconds = Math.ceil((expiresAt - now) / 1000);
+      const idleSeconds = Math.ceil(
+        (SESSION_IDLE_TIMEOUT_MS - (now - lastActivityAt)) / 1000,
+      );
+
+      setSessionSecondsRemaining(Math.max(0, sessionSeconds));
+      setIdleSecondsRemaining(
+        idleSeconds <= SESSION_IDLE_WARNING_MS / 1000
+          ? Math.max(0, idleSeconds)
+          : null,
+      );
+
+      if (sessionSeconds <= 0 || idleSeconds <= 0) {
+        redirectToLogin();
+      }
+    }
+
+    function recordActivity(forcePing = false) {
+      if (sessionRedirecting.current) {
+        return;
+      }
+
+      const now = Date.now();
+      if (
+        now - lastActivityAt >= SESSION_IDLE_TIMEOUT_MS ||
+        now >= expiresAt
+      ) {
+        redirectToLogin();
+        return;
+      }
+
+      lastActivityAt = now;
+      setIdleSecondsRemaining(null);
+
+      if (
+        forcePing ||
+        lastActivityAt - lastActivityPingAt >= SESSION_ACTIVITY_PING_INTERVAL_MS
+      ) {
+        refreshServerSession();
+      }
+    }
+
+    const handleUserActivity = (event: Event) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".session-stay-signed-in")
+      ) {
+        return;
+      }
+
+      recordActivity();
+    };
+    staySignedInHandler.current = () => recordActivity(true);
+
+    updateCountdowns();
+    const countdownInterval = window.setInterval(updateCountdowns, 1000);
+    const activityEvents: (keyof WindowEventMap)[] = [
+      "pointerdown",
+      "pointermove",
+      "keydown",
+      "touchstart",
+      "scroll",
+    ];
+    activityEvents.forEach((eventName) =>
+      window.addEventListener(eventName, handleUserActivity, {
+        passive: true,
+      }),
+    );
+
+    return () => {
+      window.clearInterval(countdownInterval);
+      activityEvents.forEach((eventName) =>
+        window.removeEventListener(eventName, handleUserActivity),
+      );
+      staySignedInHandler.current = () => {};
+    };
+  }, [sessionExpiresAt, user]);
 
   useEffect(() => {
     setOpen(false);
@@ -203,7 +373,7 @@ export function Navigation() {
   }, [open]);
 
   useEffect(() => {
-    if (!businessMenuOpen && !accountMenuOpen) return;
+    if (!open && !businessMenuOpen && !accountMenuOpen) return;
 
     function handleSubmenuKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -212,9 +382,39 @@ export function Navigation() {
       }
     }
 
+    function handleOutsidePointerDown(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        siteHeaderRef.current &&
+        !siteHeaderRef.current.contains(event.target)
+      ) {
+        setOpen(false);
+        setBusinessMenuOpen(false);
+        setAccountMenuOpen(false);
+      }
+    }
+
+    function handleOutsideFocus(event: FocusEvent) {
+      if (
+        event.target instanceof Node &&
+        siteHeaderRef.current &&
+        !siteHeaderRef.current.contains(event.target)
+      ) {
+        setOpen(false);
+        setBusinessMenuOpen(false);
+        setAccountMenuOpen(false);
+      }
+    }
+
     window.addEventListener("keydown", handleSubmenuKeyDown);
-    return () => window.removeEventListener("keydown", handleSubmenuKeyDown);
-  }, [businessMenuOpen, accountMenuOpen]);
+    window.addEventListener("pointerdown", handleOutsidePointerDown);
+    window.addEventListener("focusin", handleOutsideFocus);
+    return () => {
+      window.removeEventListener("keydown", handleSubmenuKeyDown);
+      window.removeEventListener("pointerdown", handleOutsidePointerDown);
+      window.removeEventListener("focusin", handleOutsideFocus);
+    };
+  }, [open, businessMenuOpen, accountMenuOpen]);
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -238,7 +438,7 @@ export function Navigation() {
   }
 
   return (
-    <header className="site-header">
+    <header ref={siteHeaderRef} className="site-header">
       <div className="nav-wrap">
         <Link
           href="/"
@@ -347,6 +547,38 @@ export function Navigation() {
 
         {/* Top-right action */}
         <div className="nav-account">
+          {user && sessionSecondsRemaining !== null && (
+            <div className="session-timer" aria-label="Session time remaining">
+              <div className="session-timer-row">
+                <Clock3 size={14} aria-hidden="true" />
+                <span className="session-timer-label">Session</span>
+                <time dateTime={`PT${sessionSecondsRemaining}S`}>
+                  {formatSessionCountdown(sessionSecondsRemaining)}
+                </time>
+              </div>
+              {idleSecondsRemaining !== null && (
+                <div className="session-idle-warning">
+                  <span className="session-idle-label">Idle logout</span>
+                  <time dateTime={`PT${idleSecondsRemaining}S`}>
+                    {formatSessionCountdown(idleSecondsRemaining)}
+                  </time>
+                  <button
+                    type="button"
+                    className="session-stay-signed-in"
+                    aria-label="Stay signed in"
+                    title="Stay signed in"
+                    onClick={() => staySignedInHandler.current()}
+                  >
+                    <span className="session-stay-full">Stay signed in</span>
+                    <span className="session-stay-compact" aria-hidden="true">
+                      Stay
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {!isPortal &&
             authChecked &&
             (!user || (user.role !== "ADMIN" && !isInfotechPage)) && (

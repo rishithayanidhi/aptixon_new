@@ -117,6 +117,10 @@ svg {
   backdrop-filter: blur(14px);
 }
 
+.site-header:has(.nav-dropdown.open) {
+  z-index: 70;
+}
+
 .nav-wrap {
   width: min(1190px, calc(100% - 48px));
   height: 100%;
@@ -6697,12 +6701,70 @@ svg {
   position: relative;
 }
 
+.session-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: #536176;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.session-timer-row,
+.session-idle-warning {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.session-timer-row svg {
+  color: #738196;
+}
+
+.session-timer-row time {
+  color: #26364f;
+  font-weight: 700;
+}
+
+.session-idle-warning {
+  color: #9a5a08;
+}
+
+.session-idle-warning time {
+  font-weight: 700;
+}
+
+.session-stay-signed-in {
+  padding: 3px 7px;
+  border: 1px solid #f1cf8b;
+  border-radius: 6px;
+  color: #7c4700;
+  background: #fff7e6;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.session-stay-signed-in:hover {
+  background: #ffefc7;
+}
+
+.session-stay-compact {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .nav-account {
     width: auto;
     flex: 0 0 auto;
     justify-content: flex-start;
     padding: 0;
+  }
+
+  .session-timer {
+    font-size: 10px;
   }
 
   .nav-account .nav-dropdown-menu {
@@ -6728,5 +6790,83 @@ svg {
     max-height: 0;
     padding: 0;
     transform: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .session-timer-label,
+  .session-idle-label,
+  .session-stay-full {
+    display: none;
+  }
+
+  .session-stay-compact {
+    display: inline;
+  }
+
+  .session-timer {
+    gap: 3px;
+  }
+
+  .session-timer-row,
+  .session-idle-warning {
+    gap: 4px;
+  }
+
+  .session-stay-signed-in {
+    padding: 2px 5px;
+  }
+
+  .nav-account {
+    gap: 6px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 820px) {
+  .session-timer-label,
+  .session-idle-label,
+  .session-stay-full,
+  .session-timer-row svg {
+    display: none;
+  }
+
+  .session-stay-compact {
+    display: inline;
+  }
+
+  .session-timer {
+    font-size: 10px;
+  }
+
+  .session-stay-signed-in {
+    padding: 2px 5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .nav-wrap {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .brand,
+  .brand img {
+    width: 120px;
+  }
+
+  .brand {
+    flex-basis: 120px;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand,
+  .brand img {
+    width: 100px;
+  }
+
+  .brand {
+    flex-basis: 100px;
   }
 }

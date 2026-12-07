@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import { getLoginRedirectHref } from "@/lib/auth";
 import { useToast } from "@/components/feedback/toast-provider";
 import "./eventra-admin-dashboard.css";
 
@@ -49,6 +50,7 @@ type EventForm = {
 type EventsResponse = {
   success: boolean;
   message?: string;
+  code?: string;
   data?: unknown;
 };
 
@@ -155,7 +157,7 @@ export default function EventraAdminDashboard({
       const result = (await response.json()) as EventsResponse;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         return;
       }
 
@@ -282,7 +284,7 @@ export default function EventraAdminDashboard({
       const savedEvent = result.data;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 
@@ -349,7 +351,7 @@ export default function EventraAdminDashboard({
       const result = (await response.json()) as EventsResponse;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 
@@ -397,7 +399,7 @@ export default function EventraAdminDashboard({
       const publishedEvent = result.data;
 
       if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(getLoginRedirectHref(result.code));
         throw new Error("Your session has expired. Please log in again.");
       }
 

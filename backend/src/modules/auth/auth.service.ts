@@ -8,7 +8,8 @@ import type { AuthenticatedUser } from "./auth.types";
 import type { LoginInput, RegisterInput } from "./auth.schema";
 
 const PASSWORD_SALT_ROUNDS = 12;
-const SESSION_DURATION_DAYS = 7;
+export const SESSION_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+export const SESSION_MAX_DURATION_MS = 60 * 60 * 1000;
 
 export class AuthServiceError extends Error {
   constructor(
@@ -107,15 +108,16 @@ export async function loginUser(input: LoginInput) {
   const sessionToken = randomBytes(32).toString("hex");
   const tokenHash = hashSessionToken(sessionToken);
 
-  const expiresAt = new Date(
-    Date.now() + SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000
-  );
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_MAX_DURATION_MS);
 
   await prisma.session.create({
     data: {
       tokenHash,
       userId: user.id,
       expiresAt,
+      createdAt: now,
+      lastActivityAt: now,
     },
   });
 
@@ -141,10 +143,14 @@ export async function getUserFromSession(sessionToken: string) {
     return null;
   }
 
-  if (
-    session.expiresAt <= new Date() ||
-    !session.user.isActive
-  ) {
+  const now = new Date();
+  const expiredByInactivity =
+    session.lastActivityAt.getTime() <= now.getTime() - SESSION_IDLE_TIMEOUT_MS;
+  const expiredByDuration =
+    session.expiresAt <= now ||
+    session.createdAt.getTime() <= now.getTime() - SESSION_MAX_DURATION_MS;
+
+  if (expiredByInactivity || expiredByDuration || !session.user.isActive) {
     await prisma.session.delete({
       where: { id: session.id },
     });
@@ -152,7 +158,19 @@ export async function getUserFromSession(sessionToken: string) {
     return null;
   }
 
-  return toAuthenticatedUser(session.user);
+  const activityUpdate = await prisma.session.updateMany({
+    where: { id: session.id },
+    data: { lastActivityAt: now },
+  });
+
+  if (activityUpdate.count === 0) {
+    return null;
+  }
+
+  return {
+    user: toAuthenticatedUser(session.user),
+    expiresAt: session.expiresAt,
+  };
 }
 
 // Revoke a session during logout.
