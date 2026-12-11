@@ -7,6 +7,11 @@ import {
   getLoginRedirectHref,
   INFOTECH_USER_DASHBOARD_ROUTE,
 } from "@/lib/auth";
+import {
+  getSessionGeneration,
+  setSessionGeneration,
+  terminateAuthSession,
+} from "@/lib/auth-session";
 import { getApiUrl } from "@/lib/api-url";
 import { getUiErrorMessage } from "@/lib/ui-errors";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -15,6 +20,7 @@ import AdminTasksPage from "./admin-tasks-page";
 interface CurrentUserResponse {
   success: boolean;
   code?: string;
+  sessionGeneration?: string;
   user?: {
     id: string;
     email: string;
@@ -34,6 +40,8 @@ export default function AdminKanbanPage() {
     let active = true;
 
     async function verifyAdminSession() {
+      const requestGeneration = getSessionGeneration();
+
       try {
         const apiUrl = getApiUrl();
 
@@ -46,17 +54,32 @@ export default function AdminKanbanPage() {
         const result =
           (await response.json()) as CurrentUserResponse;
 
+        if (requestGeneration !== getSessionGeneration()) {
+          if (active) {
+            setRetryCount((current) => current + 1);
+          }
+          return;
+        }
+
         if (!response.ok) {
           if (response.status === 401) {
+            terminateAuthSession(requestGeneration);
             router.replace(getLoginRedirectHref(result.code));
             return;
           }
 
-          throw new Error("Unable to verify your session.");
+          throw new Error("Unable to verify your account.");
         }
 
         if (!result.success || !result.user) {
           router.replace(getLoginRedirectHref());
+          return;
+        }
+
+        if (
+          typeof result.sessionGeneration !== "string" ||
+          !setSessionGeneration(result.sessionGeneration, requestGeneration)
+        ) {
           return;
         }
 
@@ -69,12 +92,19 @@ export default function AdminKanbanPage() {
           setIsChecking(false);
         }
       } catch (err) {
+        if (requestGeneration !== getSessionGeneration()) {
+          if (active) {
+            setRetryCount((current) => current + 1);
+          }
+          return;
+        }
+
         console.error("Admin session verification failed:", err);
 
         if (active) {
           const message = getUiErrorMessage(
             err,
-            "Unable to verify your session. Please try again.",
+            "Unable to verify your account. Please try again.",
           );
           setError(message);
           showToast(message, "error");

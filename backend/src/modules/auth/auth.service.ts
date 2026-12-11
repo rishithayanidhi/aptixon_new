@@ -111,7 +111,7 @@ export async function loginUser(input: LoginInput) {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_MAX_DURATION_MS);
 
-  await prisma.session.create({
+  const session = await prisma.session.create({
     data: {
       tokenHash,
       userId: user.id,
@@ -119,17 +119,31 @@ export async function loginUser(input: LoginInput) {
       createdAt: now,
       lastActivityAt: now,
     },
+    select: { id: true },
   });
 
   return {
     sessionToken,
+    sessionGeneration: session.id,
     expiresAt,
     user: toAuthenticatedUser(user),
   };
 }
 
+export type InvalidSessionReason = "revoked" | "expired" | "invalid";
+
+export type SessionLookupResult =
+  | {
+      user: AuthenticatedUser;
+      expiresAt: Date;
+      sessionGeneration: string;
+    }
+  | { invalidReason: InvalidSessionReason };
+
 // Look up the user associated with a session cookie.
-export async function getUserFromSession(sessionToken: string) {
+export async function getUserFromSession(
+  sessionToken: string,
+): Promise<SessionLookupResult> {
   const tokenHash = hashSessionToken(sessionToken);
 
   const session = await prisma.session.findUnique({
@@ -140,44 +154,88 @@ export async function getUserFromSession(sessionToken: string) {
   });
 
   if (!session) {
-    return null;
+    return { invalidReason: "revoked" } satisfies SessionLookupResult;
   }
 
-  const now = new Date();
-  const expiredByInactivity =
-    session.lastActivityAt.getTime() <= now.getTime() - SESSION_IDLE_TIMEOUT_MS;
-  const expiredByDuration =
-    session.expiresAt <= now ||
-    session.createdAt.getTime() <= now.getTime() - SESSION_MAX_DURATION_MS;
+  // Use the database clock in the conditional UPDATE so a delayed request
+  // cannot refresh a row that passed either timeout while it was waiting.
+  const activityUpdateCount = await prisma.$executeRaw`
+    UPDATE "Session"
+    SET "lastActivityAt" = clock_timestamp() AT TIME ZONE 'UTC'
+    WHERE "id" = ${session.id}
+      AND "tokenHash" = ${tokenHash}
+      AND "expiresAt" > (clock_timestamp() AT TIME ZONE 'UTC')
+      AND "createdAt" > (clock_timestamp() AT TIME ZONE 'UTC') -
+        (${SESSION_MAX_DURATION_MS} * INTERVAL '1 millisecond')
+      AND "lastActivityAt" > (clock_timestamp() AT TIME ZONE 'UTC') -
+        (${SESSION_IDLE_TIMEOUT_MS} * INTERVAL '1 millisecond')
+      AND EXISTS (
+        SELECT 1
+        FROM "User"
+        WHERE "User"."id" = "Session"."userId"
+          AND "User"."isActive" = TRUE
+      )
+  `;
 
-  if (expiredByInactivity || expiredByDuration || !session.user.isActive) {
-    await prisma.session.delete({
-      where: { id: session.id },
-    });
+  if (activityUpdateCount === 0) {
+    const [currentSession] = await prisma.$queryRaw<
+      Array<{
+        invalidReason: InvalidSessionReason;
+        createdAt: Date;
+        expiresAt: Date;
+        lastActivityAt: Date;
+      }>
+    >`
+      SELECT CASE
+        WHEN "Session"."expiresAt" <= (clock_timestamp() AT TIME ZONE 'UTC')
+          OR "Session"."createdAt" <= (clock_timestamp() AT TIME ZONE 'UTC') -
+            (${SESSION_MAX_DURATION_MS} * INTERVAL '1 millisecond')
+          OR "Session"."lastActivityAt" <= (clock_timestamp() AT TIME ZONE 'UTC') -
+            (${SESSION_IDLE_TIMEOUT_MS} * INTERVAL '1 millisecond')
+          THEN 'expired'
+        ELSE 'invalid'
+      END AS "invalidReason",
+      "Session"."createdAt",
+      "Session"."expiresAt",
+      "Session"."lastActivityAt"
+      FROM "Session"
+      JOIN "User" ON "User"."id" = "Session"."userId"
+      WHERE "Session"."id" = ${session.id}
+        AND "Session"."tokenHash" = ${tokenHash}
+    `;
 
-    return null;
-  }
+    if (currentSession?.invalidReason === "expired") {
+      await prisma.session.deleteMany({
+        where: {
+          id: session.id,
+          tokenHash,
+          createdAt: currentSession.createdAt,
+          expiresAt: currentSession.expiresAt,
+          lastActivityAt: currentSession.lastActivityAt,
+        },
+      });
+    }
 
-  const activityUpdate = await prisma.session.updateMany({
-    where: { id: session.id },
-    data: { lastActivityAt: now },
-  });
-
-  if (activityUpdate.count === 0) {
-    return null;
+    return {
+      invalidReason: currentSession?.invalidReason ?? "revoked",
+    } satisfies SessionLookupResult;
   }
 
   return {
     user: toAuthenticatedUser(session.user),
     expiresAt: session.expiresAt,
+    sessionGeneration: session.id,
   };
 }
 
 // Revoke a session during logout.
-export async function revokeSession(sessionToken: string) {
+export async function revokeSession(
+  sessionToken: string,
+  sessionGeneration: string,
+) {
   const tokenHash = hashSessionToken(sessionToken);
 
-  await prisma.session.deleteMany({
-    where: { tokenHash },
+  return prisma.session.deleteMany({
+    where: { tokenHash, id: sessionGeneration },
   });
 }

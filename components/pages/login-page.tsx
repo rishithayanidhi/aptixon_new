@@ -5,11 +5,16 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { INFOTECH_USER_DASHBOARD_ROUTE } from "@/lib/auth";
 import { getApiUrl } from "@/lib/api-url";
+import {
+  broadcastAuthSessionEvent,
+  setSessionGeneration,
+} from "@/lib/auth-session";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
 import { useToast } from "@/components/feedback/toast-provider";
 interface AuthResponse {
   success: boolean;
   message: string;
+  sessionGeneration?: string;
   user?: {
     id: string;
     email: string;
@@ -49,7 +54,7 @@ export default function LoginPage() {
 
     if (reason === "session-expired") {
       redirectNoticeHandled.current = true;
-      reportError("Your session has expired. Please log in again.");
+      reportError("Your session has expired. Please sign in again.");
     } else if (reason === "login-required") {
       redirectNoticeHandled.current = true;
       reportError("Please log in to access the admin workspace.");
@@ -160,6 +165,14 @@ export default function LoginPage() {
         reportError("Unable to verify your account. Please try again.");
         return;
       }
+
+      if (!result.sessionGeneration) {
+        reportError("Unable to complete sign-in. Please try again.");
+        return;
+      }
+
+      setSessionGeneration(result.sessionGeneration);
+      broadcastAuthSessionEvent("login", result.sessionGeneration);
 
       if (result.user.role === "ADMIN") {
         window.location.href = "/admin/kanban";

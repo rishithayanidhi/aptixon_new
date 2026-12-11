@@ -8,7 +8,7 @@ import {
   getCurrentUserController,
 } from "./auth.controller";
 
-import { registerSchema, loginSchema } from "./auth.schema";
+import { registerSchema, loginSchema, logoutSchema } from "./auth.schema";
 
 import { validateBody } from "../../middleware/validation.middleware";
 
@@ -37,6 +37,7 @@ router.post(
 router.post(
   "/logout",
   requireAuth,
+  validateBody(logoutSchema),
   logoutController
 );
 

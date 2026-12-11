@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const contactSchema = z.object({
+  requestKey: z.string().uuid(),
   fullName: z.string().trim().min(2).max(150),
   email: z.string().trim().email().max(255),
   enquiryType: z.enum([

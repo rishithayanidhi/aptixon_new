@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  Clock3,
   ChevronDown,
   LayoutDashboard,
   LogOut,
@@ -18,6 +17,13 @@ import {
   INFOTECH_USER_DASHBOARD_ROUTE,
   getLoginRedirectHref,
 } from "@/lib/auth";
+import {
+  broadcastAuthSessionEvent,
+  getSessionGeneration,
+  setSessionGeneration,
+  subscribeToAuthSessionEvents,
+  terminateAuthSession,
+} from "@/lib/auth-session";
 import { getApiUrl } from "@/lib/api-url";
 import { getUiErrorMessage } from "@/lib/ui-errors";
 import { useToast } from "@/components/feedback/toast-provider";
@@ -32,25 +38,13 @@ interface AuthUser {
 interface CurrentUserResponse {
   success: boolean;
   code?: string;
+  sessionGeneration?: string;
   sessionExpiresAt?: string;
   user?: AuthUser;
 }
 
 const SESSION_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
-const SESSION_IDLE_WARNING_MS = 2 * 60 * 1000;
 const SESSION_ACTIVITY_PING_INTERVAL_MS = 60 * 1000;
-
-function formatSessionCountdown(seconds: number) {
-  const remaining = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(remaining / 3600);
-  const minutes = Math.floor((remaining % 3600) / 60);
-  const secondsRemaining = remaining % 60;
-  const pad = (value: number) => String(value).padStart(2, "0");
-
-  return hours > 0
-    ? `${pad(hours)}:${pad(minutes)}:${pad(secondsRemaining)}`
-    : `${pad(minutes)}:${pad(secondsRemaining)}`;
-}
 
 const links = [
   ["Home", "/"],
@@ -67,12 +61,14 @@ const businessLinks = [
   ["Aptixon EVENTRA", "/businesses/eventra"],
 ];
 
-async function requestLogout() {
+async function requestLogout(sessionGeneration: string) {
   const apiUrl = getApiUrl();
 
   const response = await fetch(`${apiUrl}/api/v1/auth/logout`, {
     method: "POST",
     credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionGeneration }),
   });
 
   if (!response.ok) {
@@ -86,21 +82,13 @@ export function Navigation() {
   const [businessMenuOpen, setBusinessMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [authChecked, setAuthChecked] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [sessionExpiresAt, setSessionExpiresAt] = useState<string | null>(null);
-  const [sessionSecondsRemaining, setSessionSecondsRemaining] = useState<
-    number | null
-  >(null);
-  const [idleSecondsRemaining, setIdleSecondsRemaining] = useState<
-    number | null
-  >(null);
   const siteHeaderRef = useRef<HTMLElement>(null);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const sessionErrorNotified = useRef(false);
   const sessionRedirecting = useRef(false);
-  const staySignedInHandler = useRef<() => void>(() => {});
 
   const pathname = usePathname();
 
@@ -120,21 +108,20 @@ export function Navigation() {
   useEffect(() => {
     let active = true;
 
-    async function checkSession() {
-      if (pathname === "/login" || pathname === "/register") {
+    async function checkSession(force = false) {
+      if (!force && (pathname === "/login" || pathname === "/register")) {
         if (active) {
-          setAuthChecked(true);
           setUser(null);
           setSessionExpiresAt(null);
         }
         return;
       }
 
-      setAuthChecked(false);
       setLogoutError("");
 
       try {
         const apiUrl = getApiUrl();
+        const requestGeneration = getSessionGeneration();
 
         const response = await fetch(`${apiUrl}/api/v1/auth/me`, {
           method: "GET",
@@ -143,11 +130,18 @@ export function Navigation() {
         });
         const result = (await response.json()) as CurrentUserResponse;
 
+        if (requestGeneration !== getSessionGeneration()) {
+          return;
+        }
+
         if (!response.ok) {
           if (active) {
-            setUser(null);
-            setSessionExpiresAt(null);
             if (response.status === 401) {
+              if (requestGeneration) {
+                terminateAuthSession(requestGeneration);
+              }
+              setUser(null);
+              setSessionExpiresAt(null);
               sessionErrorNotified.current = false;
               if (result.code === "SESSION_EXPIRED") {
                 sessionRedirecting.current = true;
@@ -156,7 +150,7 @@ export function Navigation() {
             } else if (!sessionErrorNotified.current) {
               sessionErrorNotified.current = true;
               showToast(
-                "Unable to verify your session. Please try again.",
+                "Unable to verify your account. Please try again.",
                 "error",
               );
             }
@@ -169,6 +163,14 @@ export function Navigation() {
         const currentUser =
           result.success && result.user ? result.user : null;
 
+        if (
+          !currentUser ||
+          typeof result.sessionGeneration !== "string" ||
+          !setSessionGeneration(result.sessionGeneration, requestGeneration)
+        ) {
+          return;
+        }
+
         if (active) {
           setUser(currentUser);
           setSessionExpiresAt(
@@ -176,59 +178,87 @@ export function Navigation() {
               ? result.sessionExpiresAt
               : null,
           );
+
+          if (
+            pathname.startsWith("/admin") &&
+            currentUser.role !== "ADMIN"
+          ) {
+            window.location.assign(INFOTECH_USER_DASHBOARD_ROUTE);
+          }
         }
       } catch (error) {
+        if (!active) {
+          return;
+        }
+
         console.error("Navigation session check failed:", error);
 
         if (active) {
-          setUser(null);
           if (!sessionErrorNotified.current) {
             sessionErrorNotified.current = true;
             showToast(
               getUiErrorMessage(
                 error,
-                "Unable to verify your session. Please try again.",
+                "Unable to verify your account. Please try again.",
               ),
               "error",
             );
           }
         }
-      } finally {
-        if (active) setAuthChecked(true);
       }
     }
 
-    checkSession();
+    void checkSession();
+    const unsubscribe = subscribeToAuthSessionEvents((event, origin) => {
+      if (event.type === "login") {
+        void checkSession(true);
+      } else if (event.type === "logout") {
+        setUser(null);
+        setSessionExpiresAt(null);
+        if (
+          origin === "remote" &&
+          (isPortal || isEmployeePortal)
+        ) {
+          window.location.assign(INFOTECH_ROUTE);
+        }
+      }
+    });
 
     return () => {
       active = false;
+      unsubscribe();
     };
-  }, [pathname, showToast]);
+  }, [pathname, showToast, isEmployeePortal, isPortal]);
 
   useEffect(() => {
     if (!user || !sessionExpiresAt) {
-      setSessionSecondsRemaining(null);
-      setIdleSecondsRemaining(null);
-      staySignedInHandler.current = () => {};
       return;
     }
 
     const expiresAt = Date.parse(sessionExpiresAt);
     if (!Number.isFinite(expiresAt)) {
-      setSessionSecondsRemaining(null);
-      setIdleSecondsRemaining(null);
       return;
     }
 
     let lastActivityAt = Date.now();
     let lastActivityPingAt = Date.now();
+    let lastActivityBroadcastAt = 0;
+    const sessionGeneration = getSessionGeneration();
 
     function redirectToLogin() {
+      if (
+        sessionGeneration &&
+        sessionGeneration !== getSessionGeneration()
+      ) {
+        return;
+      }
+
       if (sessionRedirecting.current) {
         return;
       }
 
       sessionRedirecting.current = true;
+      terminateAuthSession(sessionGeneration);
       window.location.assign(getLoginRedirectHref("SESSION_EXPIRED"));
     }
 
@@ -241,6 +271,12 @@ export function Navigation() {
       })
         .then((response) => {
           if (response.status === 401) {
+            if (
+              sessionGeneration &&
+              sessionGeneration !== getSessionGeneration()
+            ) {
+              return;
+            }
             redirectToLogin();
             return;
           }
@@ -254,26 +290,17 @@ export function Navigation() {
         });
     }
 
-    function updateCountdowns() {
+    function checkSessionExpiry() {
       const now = Date.now();
-      const sessionSeconds = Math.ceil((expiresAt - now) / 1000);
-      const idleSeconds = Math.ceil(
-        (SESSION_IDLE_TIMEOUT_MS - (now - lastActivityAt)) / 1000,
-      );
-
-      setSessionSecondsRemaining(Math.max(0, sessionSeconds));
-      setIdleSecondsRemaining(
-        idleSeconds <= SESSION_IDLE_WARNING_MS / 1000
-          ? Math.max(0, idleSeconds)
-          : null,
-      );
-
-      if (sessionSeconds <= 0 || idleSeconds <= 0) {
+      if (
+        now >= expiresAt ||
+        now - lastActivityAt >= SESSION_IDLE_TIMEOUT_MS
+      ) {
         redirectToLogin();
       }
     }
 
-    function recordActivity(forcePing = false) {
+    function recordActivity() {
       if (sessionRedirecting.current) {
         return;
       }
@@ -288,30 +315,43 @@ export function Navigation() {
       }
 
       lastActivityAt = now;
-      setIdleSecondsRemaining(null);
 
       if (
-        forcePing ||
-        lastActivityAt - lastActivityPingAt >= SESSION_ACTIVITY_PING_INTERVAL_MS
+        sessionGeneration &&
+        now - lastActivityBroadcastAt >= SESSION_ACTIVITY_PING_INTERVAL_MS
       ) {
+        lastActivityBroadcastAt = now;
+        broadcastAuthSessionEvent("activity", sessionGeneration);
+      }
+
+      if (lastActivityAt - lastActivityPingAt >= SESSION_ACTIVITY_PING_INTERVAL_MS) {
+        refreshServerSession();
+      }
+    }
+
+    function recordRemoteActivity() {
+      if (!sessionGeneration || sessionGeneration !== getSessionGeneration()) {
+        return;
+      }
+
+      lastActivityAt = Date.now();
+      checkSessionExpiry();
+      if (lastActivityAt - lastActivityPingAt >= SESSION_ACTIVITY_PING_INTERVAL_MS) {
         refreshServerSession();
       }
     }
 
     const handleUserActivity = (event: Event) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(".session-stay-signed-in")
-      ) {
-        return;
-      }
-
       recordActivity();
     };
-    staySignedInHandler.current = () => recordActivity(true);
 
-    updateCountdowns();
-    const countdownInterval = window.setInterval(updateCountdowns, 1000);
+    checkSessionExpiry();
+    const expiryCheckInterval = window.setInterval(checkSessionExpiry, 1000);
+    const unsubscribe = subscribeToAuthSessionEvents((event) => {
+      if (event.type === "activity") {
+        recordRemoteActivity();
+      }
+    });
     const activityEvents: (keyof WindowEventMap)[] = [
       "pointerdown",
       "pointermove",
@@ -326,11 +366,11 @@ export function Navigation() {
     );
 
     return () => {
-      window.clearInterval(countdownInterval);
+      window.clearInterval(expiryCheckInterval);
+      unsubscribe();
       activityEvents.forEach((eventName) =>
         window.removeEventListener(eventName, handleUserActivity),
       );
-      staySignedInHandler.current = () => {};
     };
   }, [sessionExpiresAt, user]);
 
@@ -421,9 +461,15 @@ export function Navigation() {
     setLogoutError("");
 
     try {
-      await requestLogout();
+      const sessionGeneration = getSessionGeneration();
+      if (!sessionGeneration) {
+        throw new Error("Please sign in again before logging out.");
+      }
+
+      await requestLogout(sessionGeneration);
 
       setUser(null);
+      terminateAuthSession(sessionGeneration);
       window.location.assign(INFOTECH_ROUTE);
     } catch (error) {
       console.error("Logout error:", error);
@@ -547,49 +593,16 @@ export function Navigation() {
 
         {/* Top-right action */}
         <div className="nav-account">
-          {user && sessionSecondsRemaining !== null && (
-            <div className="session-timer" aria-label="Session time remaining">
-              <div className="session-timer-row">
-                <Clock3 size={14} aria-hidden="true" />
-                <span className="session-timer-label">Session</span>
-                <time dateTime={`PT${sessionSecondsRemaining}S`}>
-                  {formatSessionCountdown(sessionSecondsRemaining)}
-                </time>
-              </div>
-              {idleSecondsRemaining !== null && (
-                <div className="session-idle-warning">
-                  <span className="session-idle-label">Idle logout</span>
-                  <time dateTime={`PT${idleSecondsRemaining}S`}>
-                    {formatSessionCountdown(idleSecondsRemaining)}
-                  </time>
-                  <button
-                    type="button"
-                    className="session-stay-signed-in"
-                    aria-label="Stay signed in"
-                    title="Stay signed in"
-                    onClick={() => staySignedInHandler.current()}
-                  >
-                    <span className="session-stay-full">Stay signed in</span>
-                    <span className="session-stay-compact" aria-hidden="true">
-                      Stay
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
           {!isPortal &&
-            authChecked &&
             (!user || (user.role !== "ADMIN" && !isInfotechPage)) && (
-            <Link
-              className="btn btn-green nav-login-link"
-              href={INFOTECH_LOGIN_HREF}
-              prefetch={false}
-            >
-              Login
-            </Link>
-          )}
+              <Link
+                className="btn btn-green nav-login-link"
+                href={INFOTECH_LOGIN_HREF}
+                prefetch={false}
+              >
+                Login
+              </Link>
+            )}
 
           {user &&
             (isInfotechPage ||

@@ -10,7 +10,7 @@ import {
   SESSION_MAX_DURATION_MS,
 } from "./auth.service";
 
-import type { RegisterInput, LoginInput } from "./auth.schema";
+import type { RegisterInput, LoginInput, LogoutInput } from "./auth.schema";
 
 const SESSION_COOKIE_NAME = "aptixon_session";
 
@@ -100,6 +100,7 @@ export async function loginController(
       success: true,
       message: "Login successful.",
       user: result.user,
+      sessionGeneration: result.sessionGeneration,
       expiresAt: result.expiresAt,
     });
   } catch (error) {
@@ -119,12 +120,21 @@ export async function logoutController(
 
   try {
     const sessionToken = req.cookies?.[SESSION_COOKIE_NAME];
+    const { sessionGeneration } = req.body as LogoutInput;
 
-    if (sessionToken) {
-      await revokeSession(sessionToken);
+    if (
+      !sessionToken ||
+      !req.authSessionGeneration ||
+      sessionGeneration !== req.authSessionGeneration
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "The active session changed. No session was logged out.",
+      });
     }
 
-    res.clearCookie(SESSION_COOKIE_NAME, cookieOptions);
+    // The browser shares this cookie across tabs, so the response must not clear it.
+    await revokeSession(sessionToken, sessionGeneration);
 
     return res.status(200).json({
       success: true,
@@ -140,7 +150,11 @@ export function getCurrentUserController(
   req: Request,
   res: Response
 ) {
-  if (!req.authUser || !req.authSessionExpiresAt) {
+  if (
+    !req.authUser ||
+    !req.authSessionExpiresAt ||
+    !req.authSessionGeneration
+  ) {
     return res.status(401).json({
       success: false,
       message: "Authentication required.",
@@ -152,5 +166,6 @@ export function getCurrentUserController(
     success: true,
     user: req.authUser,
     sessionExpiresAt: req.authSessionExpiresAt.toISOString(),
+    sessionGeneration: req.authSessionGeneration,
   });
 }

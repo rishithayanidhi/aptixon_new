@@ -60,11 +60,13 @@ model WebsiteRequirementStatusHistory {
 model ContactSubmission {
   id String @id @default(uuid()) @db.Uuid
 
-  fullName String  @db.VarChar(150)
-  email    String  @db.VarChar(255)
-  phone    String? @db.VarChar(30)
-  subject  String? @db.VarChar(200)
-  message  String  @db.Text
+  fullName    String  @db.VarChar(150)
+  email       String  @db.VarChar(255)
+  phone       String? @db.VarChar(30)
+  subject     String? @db.VarChar(200)
+  message     String  @db.Text
+  enquiryType String? @db.VarChar(50)
+  requestKey  String? @unique @db.Uuid
 
   status String @default("NEW") @db.VarChar(30)
 

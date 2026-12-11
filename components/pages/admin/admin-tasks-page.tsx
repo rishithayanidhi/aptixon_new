@@ -1,13 +1,21 @@
 "use client";
 
 import "./admin-tasks-page.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getApiUrl } from "@/lib/api-url";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
-import { getLoginRedirectHref } from "@/lib/auth";
+import {
+  ADMIN_ACCESS_DENIED_ROUTE,
+  getLoginRedirectHref,
+} from "@/lib/auth";
+import {
+  getSessionGeneration,
+  subscribeToAuthSessionEvents,
+  terminateAuthSession,
+} from "@/lib/auth-session";
 import EventraAdminDashboard from "./eventra-admin-dashboard";
 import SportsAdminDashboard from "./sports-admin-dashboard";
 
@@ -338,8 +346,35 @@ export default function AdminTasksPage() {
   const [estimatedDateDraft, setEstimatedDateDraft] = useState("");
   const [isSavingEstimatedDate, setIsSavingEstimatedDate] = useState(false);
   const [detailsRefreshKey, setDetailsRefreshKey] = useState(0);
+  const requestEpoch = useRef(0);
+  const protectedRequestController = useRef(new AbortController());
+
+  const clearProtectedState = useCallback(() => {
+    requestEpoch.current += 1;
+    protectedRequestController.current.abort();
+    protectedRequestController.current = new AbortController();
+    setRequirements([]);
+    setSearch("");
+    setDraggedId(null);
+    setDropTarget(null);
+    setUpdatingId(null);
+    setIsLoading(false);
+    setError("");
+    setToast(null);
+    setPendingStatusChange(null);
+    setSelectedTaskId(null);
+    setTaskDetails(null);
+    setTaskDetailsTab("details");
+    setTaskDetailsLoading(false);
+    setTaskDetailsError("");
+    setEstimatedDateDraft("");
+    setIsSavingEstimatedDate(false);
+  }, []);
 
   const loadRequirements = useCallback(async () => {
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setIsLoading(true);
     setError("");
 
@@ -348,12 +383,23 @@ export default function AdminTasksPage() {
         method: "GET",
         credentials: "include",
         cache: "no-store",
+        signal: requestSignal,
       });
 
       const result = (await response.json()) as RequirementsResponse;
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
 
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
         return;
       }
 
@@ -378,13 +424,18 @@ export default function AdminTasksPage() {
 
       setRequirements(result.data);
     } catch (loadError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       setError(
         getUiErrorMessage(loadError, "Unable to load requirements."),
       );
     } finally {
-      setIsLoading(false);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setIsLoading(false);
+      }
     }
-  }, []);
+  }, [clearProtectedState]);
 
   useEffect(() => {
     if (activeVenture !== "infotech") {
@@ -400,6 +451,19 @@ export default function AdminTasksPage() {
     void loadRequirements();
   }, [activeVenture, loadRequirements]);
 
+  useEffect(
+    () =>
+      subscribeToAuthSessionEvents((event) => {
+        if (event.type === "logout") {
+          clearProtectedState();
+        } else if (event.type === "login") {
+          clearProtectedState();
+          window.location.reload();
+        }
+      }),
+    [clearProtectedState],
+  );
+
   useEffect(() => {
     if (!selectedTaskId) {
       setTaskDetails(null);
@@ -408,6 +472,9 @@ export default function AdminTasksPage() {
     }
 
     const taskId = selectedTaskId;
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     let active = true;
     setTaskDetails(null);
     setTaskDetailsLoading(true);
@@ -421,13 +488,27 @@ export default function AdminTasksPage() {
             method: "GET",
             credentials: "include",
             cache: "no-store",
+            signal: requestSignal,
           },
         );
         const result = (await response.json()) as TaskDetailsResponse;
+        if (
+          !active ||
+          requestEpoch.current !== requestEpochAtStart
+        ) {
+          return;
+        }
 
         if (response.status === 401) {
+          terminateAuthSession(sessionGeneration);
           window.location.assign(getLoginRedirectHref(result.code));
-          throw new Error("Your session has expired. Please log in again.");
+          throw new Error("Your session has expired. Please sign in again.");
+        }
+
+        if (response.status === 403) {
+          clearProtectedState();
+          window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+          return;
         }
 
         if (
@@ -447,13 +528,13 @@ export default function AdminTasksPage() {
           );
         }
       } catch (loadError) {
-        if (active) {
+        if (active && requestEpoch.current === requestEpochAtStart) {
           setTaskDetailsError(
             getUiErrorMessage(loadError, "Unable to load task details."),
           );
         }
       } finally {
-        if (active) {
+        if (active && requestEpoch.current === requestEpochAtStart) {
           setTaskDetailsLoading(false);
         }
       }
@@ -463,7 +544,11 @@ export default function AdminTasksPage() {
     return () => {
       active = false;
     };
-  }, [selectedTaskId, detailsRefreshKey]);
+  }, [
+    selectedTaskId,
+    detailsRefreshKey,
+    clearProtectedState,
+  ]);
 
   const visibleRequirements = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -603,6 +688,9 @@ export default function AdminTasksPage() {
 
     const previousStatus = requirement.status;
     const previousStatusChangeReason = requirement.statusChangeReason;
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setUpdatingId(id);
     setError("");
     setDraggedId(null);
@@ -628,6 +716,7 @@ export default function AdminTasksPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify(statusUpdate),
+          signal: requestSignal,
         },
       );
 
@@ -637,9 +726,20 @@ export default function AdminTasksPage() {
       const updatedStatusChangeReason =
         updatedRequirement?.statusChangeReason;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (
@@ -678,6 +778,9 @@ export default function AdminTasksPage() {
       }
       setDetailsRefreshKey((current) => current + 1);
     } catch (updateError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       setRequirements((current) =>
         current.map((item) =>
           item.id === id
@@ -696,7 +799,9 @@ export default function AdminTasksPage() {
         ),
       );
     } finally {
-      setUpdatingId(null);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setUpdatingId(null);
+      }
     }
   }
 
@@ -706,6 +811,9 @@ export default function AdminTasksPage() {
     }
 
     const id = taskDetails.id;
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setIsSavingEstimatedDate(true);
     setTaskDetailsError("");
 
@@ -721,6 +829,7 @@ export default function AdminTasksPage() {
           body: JSON.stringify({
             estimatedCompletionDate: estimatedDateDraft || null,
           }),
+          signal: requestSignal,
         },
       );
       const result =
@@ -728,9 +837,20 @@ export default function AdminTasksPage() {
       const updatedTask = result.data;
       const updatedDate = updatedTask?.estimatedCompletionDate;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (
@@ -764,7 +884,10 @@ export default function AdminTasksPage() {
       }
       notify("Estimated completion date saved.");
     } catch (saveError) {
-      if (selectedTaskId === id) {
+      if (
+        requestEpoch.current === requestEpochAtStart &&
+        selectedTaskId === id
+      ) {
         setTaskDetailsError(
           getUiErrorMessage(
             saveError,
@@ -773,7 +896,9 @@ export default function AdminTasksPage() {
         );
       }
     } finally {
-      setIsSavingEstimatedDate(false);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setIsSavingEstimatedDate(false);
+      }
     }
   }
 

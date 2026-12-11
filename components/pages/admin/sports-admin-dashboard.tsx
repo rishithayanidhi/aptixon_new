@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -24,7 +25,15 @@ import {
 } from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
-import { getLoginRedirectHref } from "@/lib/auth";
+import {
+  ADMIN_ACCESS_DENIED_ROUTE,
+  getLoginRedirectHref,
+} from "@/lib/auth";
+import {
+  getSessionGeneration,
+  subscribeToAuthSessionEvents,
+  terminateAuthSession,
+} from "@/lib/auth-session";
 import { useToast } from "@/components/feedback/toast-provider";
 import "./sports-admin-dashboard.css";
 
@@ -191,18 +200,45 @@ export default function SportsAdminDashboard({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<EventForm>(emptyForm);
+  const requestEpoch = useRef(0);
+  const protectedRequestController = useRef(new AbortController());
+
+  const clearProtectedState = useCallback(() => {
+    requestEpoch.current += 1;
+    protectedRequestController.current.abort();
+    protectedRequestController.current = new AbortController();
+    setEvents([]);
+    setRegistrations([]);
+    setIsLoading(false);
+    setHasLoaded(false);
+    setIsSaving(false);
+    setBusyEventId(null);
+    setError("");
+    setNotice("");
+    setIsFormOpen(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  }, []);
 
   const loadData = useCallback(async () => {
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setIsLoading(true);
     setError("");
 
     try {
       const baseUrl = `${getApiUrl()}/api/v1/admin/sports-events`;
       const [eventsResponse, registrationsResponse] = await Promise.all([
-        fetch(baseUrl, { credentials: "include", cache: "no-store" }),
+        fetch(baseUrl, {
+          credentials: "include",
+          cache: "no-store",
+          signal: requestSignal,
+        }),
         fetch(`${baseUrl}/registrations`, {
           credentials: "include",
           cache: "no-store",
+          signal: requestSignal,
         }),
       ]);
       const [eventsResult, registrationsResult] = (await Promise.all([
@@ -210,12 +246,23 @@ export default function SportsAdminDashboard({
         registrationsResponse.json(),
       ])) as [ApiResponse, ApiResponse];
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (eventsResponse.status === 401 || registrationsResponse.status === 401) {
         const code =
           eventsResponse.status === 401
             ? eventsResult.code
             : registrationsResult.code;
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(code));
+        return;
+      }
+
+      if (eventsResponse.status === 403 || registrationsResponse.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
         return;
       }
 
@@ -248,6 +295,9 @@ export default function SportsAdminDashboard({
       setRegistrations(registrationsResult.data);
       setHasLoaded(true);
     } catch (loadError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(
         loadError,
         "Unable to load the Sports workspace.",
@@ -255,13 +305,27 @@ export default function SportsAdminDashboard({
       setError(message);
       showToast(message, "error");
     } finally {
-      setIsLoading(false);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setIsLoading(false);
+      }
     }
-  }, [showToast]);
+  }, [clearProtectedState, showToast]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(
+    () =>
+      subscribeToAuthSessionEvents((event) => {
+        if (event.type === "logout") {
+          clearProtectedState();
+        } else if (event.type === "login") {
+          clearProtectedState();
+        }
+      }),
+    [clearProtectedState],
+  );
 
   const eventCounts = useMemo(() => {
     const now = Date.now();
@@ -338,6 +402,9 @@ export default function SportsAdminDashboard({
       endsAt: endsAt?.toISOString() ?? null,
     };
 
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setIsSaving(true);
     setError("");
     setNotice("");
@@ -352,14 +419,26 @@ export default function SportsAdminDashboard({
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          signal: requestSignal,
         },
       );
       const result = (await response.json()) as ApiResponse;
       const savedEvent = result.data;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (!response.ok || !result.success || !isSportsEvent(savedEvent)) {
@@ -395,6 +474,9 @@ export default function SportsAdminDashboard({
       setEditingId(null);
       setForm(emptyForm);
     } catch (saveError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(
         saveError,
         "Unable to save this sports event.",
@@ -402,7 +484,9 @@ export default function SportsAdminDashboard({
       setError(message);
       showToast(message, "error");
     } finally {
-      setIsSaving(false);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setIsSaving(false);
+      }
     }
   }
 
@@ -417,6 +501,9 @@ export default function SportsAdminDashboard({
     }
 
     setBusyEventId(event.id);
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setError("");
     setNotice("");
 
@@ -425,13 +512,28 @@ export default function SportsAdminDashboard({
         `${getApiUrl()}/api/v1/admin/sports-events/${encodeURIComponent(
           event.id,
         )}`,
-        { method: "DELETE", credentials: "include" },
+        {
+          method: "DELETE",
+          credentials: "include",
+          signal: requestSignal,
+        },
       );
       const result = (await response.json()) as ApiResponse;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (!response.ok || !result.success) {
@@ -447,6 +549,9 @@ export default function SportsAdminDashboard({
       setNotice("Sports event and its registrations deleted.");
       showToast("Sports event and registrations deleted.", "destructive");
     } catch (deleteError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(
         deleteError,
         "Unable to delete this sports event.",
@@ -454,7 +559,9 @@ export default function SportsAdminDashboard({
       setError(message);
       showToast(message, "error");
     } finally {
-      setBusyEventId(null);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setBusyEventId(null);
+      }
     }
   }
 
@@ -464,6 +571,9 @@ export default function SportsAdminDashboard({
     }
 
     setBusyEventId(event.id);
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setError("");
     setNotice("");
 
@@ -477,14 +587,26 @@ export default function SportsAdminDashboard({
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ published: true }),
+          signal: requestSignal,
         },
       );
       const result = (await response.json()) as ApiResponse;
       const updatedEvent = result.data;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (
@@ -508,6 +630,9 @@ export default function SportsAdminDashboard({
       setNotice("Sports event published on the website.");
       showToast("Sports event published on the website.");
     } catch (publishError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(
         publishError,
         "Unable to publish this sports event.",
@@ -515,7 +640,9 @@ export default function SportsAdminDashboard({
       setError(message);
       showToast(message, "error");
     } finally {
-      setBusyEventId(null);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setBusyEventId(null);
+      }
     }
   }
 

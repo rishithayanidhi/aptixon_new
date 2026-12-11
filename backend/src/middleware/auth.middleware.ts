@@ -23,15 +23,8 @@ export async function requireAuth(
 
     const session = await getUserFromSession(sessionToken);
 
-    if (!session) {
-      res.clearCookie("aptixon_session", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite:
-          process.env.NODE_ENV === "production" ? "none" : "lax",
-        path: "/",
-      });
-
+    if ("invalidReason" in session) {
+      // Avoid clearing a shared cookie from a response that may race a newer login.
       return res.status(401).json({
         success: false,
         message: "Your session has expired. Please log in again.",
@@ -41,6 +34,7 @@ export async function requireAuth(
 
     req.authUser = session.user;
     req.authSessionExpiresAt = session.expiresAt;
+    req.authSessionGeneration = session.sessionGeneration;
 
     return next();
   } catch (error) {

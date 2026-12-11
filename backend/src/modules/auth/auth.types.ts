@@ -13,6 +13,7 @@ declare global {
     interface Request {
       authUser?: AuthenticatedUser;
       authSessionExpiresAt?: Date;
+      authSessionGeneration?: string;
     }
   }
 }

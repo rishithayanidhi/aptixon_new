@@ -1,28 +1,48 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin } from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
-import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
+import { postContactSubmission } from "@/lib/contact-submission";
 import { useToast } from "@/components/feedback/toast-provider";
 
-type ContactResponse = {
-  success: boolean;
-  message?: string;
-};
+function createRequestKey() {
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export default function ContactPage() {
   const { showToast } = useToast();
   const [sent, setSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
+  const requestKeyRef = useRef<{ fingerprint: string; key: string } | null>(
+    null,
+  );
+  const sendingRef = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sendingRef.current) {
+      return;
+    }
+
+    sendingRef.current = true;
     setIsSending(true);
     setError("");
 
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const payload = {
       fullName: String(formData.get("fullName") ?? ""),
       email: String(formData.get("email") ?? ""),
@@ -30,33 +50,44 @@ export default function ContactPage() {
       subject: String(formData.get("subject") ?? ""),
       message: String(formData.get("message") ?? ""),
     };
+    const fingerprint = JSON.stringify(payload);
+    let requestKey = "";
+    let failureMessage =
+      "Unable to submit your enquiry right now. Please try again shortly.";
 
     try {
-      const apiUrl = getApiUrl();
-      const response = await fetch(`${apiUrl}/api/v1/contact`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const result = (await response.json()) as ContactResponse;
+      requestKey =
+        requestKeyRef.current?.fingerprint === fingerprint
+          ? requestKeyRef.current.key
+          : createRequestKey();
+      requestKeyRef.current = { fingerprint, key: requestKey };
 
-      if (!response.ok || !result.success) {
-        throw new Error(
-          getApiErrorMessage(result, "Unable to send your enquiry."),
-        );
+      const apiUrl = getApiUrl();
+      const result = await postContactSubmission(
+        apiUrl,
+        payload,
+        requestKey,
+      );
+
+      if (!result.success) {
+        failureMessage = result.message;
+        throw new Error("Contact submission was not successful.");
       }
 
+      requestKeyRef.current = null;
+      form.reset();
       setSent(true);
       showToast("Your enquiry has been sent.", "success");
     } catch (submitError) {
       console.error("Contact form submission failed:", submitError);
-      const message = getUiErrorMessage(
-        submitError,
-        "Unable to send your enquiry. Please try again.",
-      );
+      const message =
+        submitError instanceof TypeError
+          ? "Unable to connect to Aptixon services. Check your connection and try again."
+          : failureMessage;
       setError(message);
       showToast(message, "error");
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   }

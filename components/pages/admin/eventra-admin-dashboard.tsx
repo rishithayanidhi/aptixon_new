@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -22,7 +23,15 @@ import {
 } from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
-import { getLoginRedirectHref } from "@/lib/auth";
+import {
+  ADMIN_ACCESS_DENIED_ROUTE,
+  getLoginRedirectHref,
+} from "@/lib/auth";
+import {
+  getSessionGeneration,
+  subscribeToAuthSessionEvents,
+  terminateAuthSession,
+} from "@/lib/auth-session";
 import { useToast } from "@/components/feedback/toast-provider";
 import "./eventra-admin-dashboard.css";
 
@@ -141,8 +150,29 @@ export default function EventraAdminDashboard({
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<EventForm>(emptyForm);
+  const requestEpoch = useRef(0);
+  const protectedRequestController = useRef(new AbortController());
+
+  const clearProtectedState = useCallback(() => {
+    requestEpoch.current += 1;
+    protectedRequestController.current.abort();
+    protectedRequestController.current = new AbortController();
+    setEvents([]);
+    setIsLoading(false);
+    setHasLoadedEvents(false);
+    setIsSaving(false);
+    setBusyEventId(null);
+    setError("");
+    setNotice("");
+    setIsFormOpen(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  }, []);
 
   const loadEvents = useCallback(async () => {
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setIsLoading(true);
     setError("");
 
@@ -152,12 +182,23 @@ export default function EventraAdminDashboard({
         {
           credentials: "include",
           cache: "no-store",
+          signal: requestSignal,
         },
       );
       const result = (await response.json()) as EventsResponse;
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
 
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
         return;
       }
 
@@ -175,6 +216,9 @@ export default function EventraAdminDashboard({
       setEvents(sortEvents(result.data));
       setHasLoadedEvents(true);
     } catch (loadError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(
         loadError,
         "Unable to load Eventra events.",
@@ -182,13 +226,27 @@ export default function EventraAdminDashboard({
       setError(message);
       showToast(message, "error");
     } finally {
-      setIsLoading(false);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setIsLoading(false);
+      }
     }
-  }, [showToast]);
+  }, [clearProtectedState, showToast]);
 
   useEffect(() => {
     void loadEvents();
   }, [loadEvents]);
+
+  useEffect(
+    () =>
+      subscribeToAuthSessionEvents((event) => {
+        if (event.type === "logout") {
+          clearProtectedState();
+        } else if (event.type === "login") {
+          clearProtectedState();
+        }
+      }),
+    [clearProtectedState],
+  );
 
   const eventCounts = useMemo(() => {
     const now = Date.now();
@@ -264,6 +322,9 @@ export default function EventraAdminDashboard({
       endsAt: endsAt?.toISOString() ?? null,
     };
 
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setIsSaving(true);
     setError("");
     setNotice("");
@@ -278,14 +339,26 @@ export default function EventraAdminDashboard({
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
+          signal: requestSignal,
         },
       );
       const result = (await response.json()) as EventsResponse;
       const savedEvent = result.data;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (!response.ok || !result.success || !isEventraEvent(savedEvent)) {
@@ -321,11 +394,16 @@ export default function EventraAdminDashboard({
       setEditingId(null);
       setForm(emptyForm);
     } catch (saveError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(saveError, "Unable to save this event.");
       setError(message);
       showToast(message, "error");
     } finally {
-      setIsSaving(false);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setIsSaving(false);
+      }
     }
   }
 
@@ -338,6 +416,9 @@ export default function EventraAdminDashboard({
     }
 
     setBusyEventId(event.id);
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setError("");
     setNotice("");
 
@@ -346,13 +427,28 @@ export default function EventraAdminDashboard({
         `${getApiUrl()}/api/v1/admin/eventra-events/${encodeURIComponent(
           event.id,
         )}`,
-        { method: "DELETE", credentials: "include" },
+        {
+          method: "DELETE",
+          credentials: "include",
+          signal: requestSignal,
+        },
       );
       const result = (await response.json()) as EventsResponse;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (!response.ok || !result.success) {
@@ -363,6 +459,9 @@ export default function EventraAdminDashboard({
       setNotice("Event deleted.");
       showToast("Event deleted.", "destructive");
     } catch (removeError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(
         removeError,
         "Unable to delete this event.",
@@ -370,7 +469,9 @@ export default function EventraAdminDashboard({
       setError(message);
       showToast(message, "error");
     } finally {
-      setBusyEventId(null);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setBusyEventId(null);
+      }
     }
   }
 
@@ -380,6 +481,9 @@ export default function EventraAdminDashboard({
     }
 
     setBusyEventId(event.id);
+    const requestEpochAtStart = requestEpoch.current;
+    const requestSignal = protectedRequestController.current.signal;
+    const sessionGeneration = getSessionGeneration();
     setError("");
     setNotice("");
 
@@ -393,14 +497,26 @@ export default function EventraAdminDashboard({
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ published: true }),
+          signal: requestSignal,
         },
       );
       const result = (await response.json()) as EventsResponse;
       const publishedEvent = result.data;
 
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
+
       if (response.status === 401) {
+        terminateAuthSession(sessionGeneration);
         window.location.assign(getLoginRedirectHref(result.code));
-        throw new Error("Your session has expired. Please log in again.");
+        return;
+      }
+
+      if (response.status === 403) {
+        clearProtectedState();
+        window.location.assign(ADMIN_ACCESS_DENIED_ROUTE);
+        return;
       }
 
       if (
@@ -424,6 +540,9 @@ export default function EventraAdminDashboard({
       setNotice("Event published on the public website.");
       showToast("Event published on the public website.");
     } catch (publishError) {
+      if (requestEpoch.current !== requestEpochAtStart) {
+        return;
+      }
       const message = getUiErrorMessage(
         publishError,
         "Unable to publish this event.",
@@ -431,7 +550,9 @@ export default function EventraAdminDashboard({
       setError(message);
       showToast(message, "error");
     } finally {
-      setBusyEventId(null);
+      if (requestEpoch.current === requestEpochAtStart) {
+        setBusyEventId(null);
+      }
     }
   }
 
