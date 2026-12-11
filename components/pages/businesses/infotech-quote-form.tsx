@@ -2,18 +2,33 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
+import Image from "next/image";
+import {
+  CheckCircle2,
+  Code2,
+  Layers3,
+  UserRound,
+} from "lucide-react";
 import { getApiUrl } from "@/lib/api-url";
 import { infotechQuoteOptions } from "@/lib/infotech-quote-options";
 import { INFOTECH_ROUTE } from "@/lib/auth";
 import { getApiErrorMessage, getUiErrorMessage } from "@/lib/ui-errors";
 import { useToast } from "@/components/feedback/toast-provider";
+import {
+  getLocalTodayIsoDate,
+  validateInfotechAge,
+  validateInfotechEmail,
+  validateInfotechEventDate,
+  validateInfotechMobile,
+} from "@/lib/infotech-quote-validation";
 
 type Values = {
   fullName: string;
   company: string;
   email: string;
+  age: string;
   phone: string;
+  eventDate: string;
   websiteType: string;
   pageCount: string;
   features: string[];
@@ -43,7 +58,9 @@ const initialValues: Values = {
   fullName: "",
   company: "",
   email: "",
+  age: "",
   phone: "",
+  eventDate: "",
   websiteType: "",
   pageCount: "",
   features: [],
@@ -62,9 +79,64 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [referenceNumber, setReferenceNumber] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<"email" | "age" | "phone" | "eventDate", string>>
+  >({});
 
   function setField<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((current) => ({ ...current, [key]: value }));
+
+    if (
+      key === "email" ||
+      key === "age" ||
+      key === "phone" ||
+      key === "eventDate"
+    ) {
+      const validatedKey: "email" | "age" | "phone" | "eventDate" = key;
+      const error =
+        validatedKey === "email"
+          ? validateInfotechEmail(value as string)
+          : validatedKey === "age"
+            ? validateInfotechAge(value as string)
+            : validatedKey === "phone"
+              ? validateInfotechMobile(value as string)
+              : validateInfotechEventDate(value as string);
+
+      setFieldErrors((current) => {
+        const next = { ...current };
+        if (error) {
+          next[validatedKey] = error;
+        } else {
+          delete next[validatedKey];
+        }
+        return next;
+      });
+    }
+  }
+
+  function validateField(
+    key: "email" | "age" | "phone" | "eventDate",
+  ) {
+    const error =
+      key === "email"
+        ? validateInfotechEmail(values[key])
+        : key === "age"
+          ? validateInfotechAge(values[key])
+          : key === "phone"
+            ? validateInfotechMobile(values[key])
+            : validateInfotechEventDate(values[key]);
+
+    setFieldErrors((current) => {
+      const next = { ...current };
+      if (error) {
+        next[key] = error;
+      } else {
+        delete next[key];
+      }
+      return next;
+    });
+
+    return error;
   }
 
   function toggleFeature(feature: string) {
@@ -79,6 +151,15 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+
+    const emailError = validateField("email");
+    const ageError = validateField("age");
+    const phoneError = validateField("phone");
+    const eventDateError = validateField("eventDate");
+
+    if (emailError || ageError || phoneError || eventDateError) {
+      return;
+    }
 
     if (values.features.length === 0) {
       const validationMessage =
@@ -161,46 +242,89 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
     <section className="aptixon-website-quote">
       <style>{`
         .aptixon-website-quote {
-          --navy: #102a56;
+          --navy: #0b2455;
           box-sizing: border-box;
           min-height: 100vh;
-          padding: 48px 16px;
-          color: #27364f;
-          background: linear-gradient(135deg, #eef5ff 0%, #f7faff 52%, #eaf8f4 100%);
-          font-family: Inter, "Segoe UI", Arial, sans-serif;
+          padding: 0 16px 48px;
+          color: #0b2455;
+          background: #f5f8fc;
+          font-family: "DM Sans", Arial, sans-serif;
+        }
+        .wq-hero {
+          position: relative;
+          overflow: hidden;
+          margin: 0 -16px;
+          padding: 12px 16px 14px;
+          color: #fff;
+          background:
+            radial-gradient(
+              circle at 78% 50%,
+              rgba(36, 89, 166, 0.6),
+              transparent 32%
+            ),
+            linear-gradient(115deg, #0b2455, #2459a6);
+        }
+        .wq-hero-inner {
+          position: relative;
+          display: flex;
+          max-width: 1120px;
+          min-height: 142px;
+          align-items: center;
+          justify-content: space-between;
+          gap: 24px;
+          margin: 0 auto;
+        }
+        .wq-hero-copy {
+          max-width: 660px;
         }
         .wq-kicker {
-          color: #14856b;
-          font-size: 11px;
+          color: #2fc34a;
+          font-size: 12px;
           font-weight: 800;
           letter-spacing: 1.5px;
           text-transform: uppercase;
         }
+        .wq-hero h1 {
+          margin: 5px 0 6px;
+          color: #fff;
+          font-family: "Manrope", "DM Sans", Arial, sans-serif;
+          font-size: clamp(27px, 3vw, 36px);
+          font-weight: 800;
+          letter-spacing: -0.7px;
+          line-height: 1.16;
+        }
+        .wq-hero h1 span {
+          color: #2fc34a;
+        }
+        .wq-hero p {
+          margin: 0;
+          color: #e0e9f8;
+          font-size: 14px;
+          line-height: 1.55;
+        }
+        .wq-hero-art {
+          position: relative;
+          display: block;
+          width: 340px;
+          height: 166px;
+          flex: none;
+        }
+        .wq-hero-image {
+          object-fit: contain;
+          mix-blend-mode: lighten;
+          opacity: 0.9;
+        }
         .wq-card {
-          max-width: 760px;
-          margin: 0 auto;
-          padding: 34px;
+          position: relative;
+          z-index: 2;
+          max-width: 1120px;
+          margin: 18px auto 0;
+          padding: 22px 26px 28px;
           background: #fff;
-          border: 1px solid #dce6f2;
-          border-radius: 24px;
-          box-shadow: 0 22px 60px #102a5618;
+          border: 1px solid #e2e8f0;
+          border-radius: 22px;
+          box-shadow: 0 16px 40px rgba(11, 36, 85, 0.1);
         }
-        .wq-head {
-          margin-bottom: 24px;
-          padding: 20px 22px;
-          background: linear-gradient(115deg, #f0f7ff, #effaf6);
-          border: 1px solid #dce9f4;
-          border-left: 4px solid #1b9a7a;
-          border-radius: 15px;
-        }
-        .wq-head h2 {
-          margin: 8px 0;
-          color: var(--navy);
-          font-size: clamp(20px, 3vw, 25px);
-          letter-spacing: -0.4px;
-          line-height: 1.3;
-        }
-        .wq-head p,
         .wq-section > p {
           margin: 0;
           color: #64748b;
@@ -208,23 +332,53 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
           line-height: 1.65;
         }
         .wq-section {
-          margin-top: 25px;
-          padding-top: 23px;
-          border-top: 1px solid #e5ebf3;
+          margin-top: 22px;
         }
-        .wq-section h3 {
-          margin: 0 0 5px;
+        .wq-section-heading {
+          display: flex;
+          min-height: 46px;
+          align-items: center;
+          gap: 14px;
+          margin-bottom: 16px;
+          padding: 6px 14px;
+          background: linear-gradient(
+            90deg,
+            rgba(36, 89, 166, 0.1),
+            rgba(47, 195, 74, 0.08)
+          );
+          border-radius: 10px;
+        }
+        .wq-section-icon {
+          display: grid;
+          width: 38px;
+          height: 34px;
+          flex: none;
+          place-items: center;
+          color: #2459a6;
+          background: #e8f0fc;
+          border-radius: 8px;
+        }
+        .wq-section-icon svg {
+          width: 21px;
+          height: 21px;
+          stroke-width: 2.2;
+        }
+        .wq-section-heading h2 {
+          margin: 0;
           color: var(--navy);
-          font-size: 16px;
+          font-family: "Manrope", "DM Sans", Arial, sans-serif;
+          font-size: 17px;
+          font-weight: 800;
           letter-spacing: -0.15px;
         }
         .wq-section > p {
-          margin-bottom: 16px;
+          margin: -5px 0 14px;
+          font-size: 13px;
         }
         .wq-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 16px;
+          gap: 16px 30px;
         }
         .wq-field {
           display: flex;
@@ -234,11 +388,14 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         }
         .wq-field label,
         .wq-label {
-          color: #354762;
-          font-size: 12px;
+          color: #0b2455;
+          font-size: 14px;
           font-weight: 700;
         }
         .wq-field label b {
+          color: #dc4d59;
+        }
+        .wq-label b {
           color: #dc4d59;
         }
         .wq-field input,
@@ -246,13 +403,14 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         .wq-field textarea {
           box-sizing: border-box;
           width: 100%;
-          padding: 13px 14px;
-          color: #1b2f4d;
+          min-height: 44px;
+          padding: 9px 12px;
+          color: #0b2455;
           background: #fff;
-          border: 1px solid #d3deeb;
-          border-radius: 11px;
+          border: 1px solid #d6dee9;
+          border-radius: 10px;
           font: inherit;
-          font-size: 13px;
+          font-size: 15px;
           outline: none;
           transition: border-color 0.18s, box-shadow 0.18s;
         }
@@ -263,12 +421,22 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         .wq-field input:focus,
         .wq-field select:focus,
         .wq-field textarea:focus {
-          border-color: #238cba;
-          box-shadow: 0 0 0 3px #238cba20;
+          border-color: #2fc34a;
+          box-shadow: 0 0 0 3px rgba(47, 195, 74, 0.2);
         }
         .wq-field textarea {
           min-height: 110px;
           resize: vertical;
+        }
+        .wq-field-error {
+          color: #b4232a;
+          font-size: 13px;
+          line-height: 1.35;
+        }
+        .wq-field input[aria-invalid="true"],
+        .wq-field select[aria-invalid="true"] {
+          border-color: #d66a70;
+          box-shadow: 0 0 0 3px #d66a7018;
         }
         .wq-full {
           grid-column: 1 / -1;
@@ -276,33 +444,55 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         .wq-checks {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 10px 13px;
-          margin-top: 12px;
+          gap: 9px 12px;
+          margin-top: 10px;
         }
         .wq-check-option {
           display: flex;
-          align-items: flex-start;
-          gap: 9px;
+          min-height: 42px;
+          align-items: center;
+          gap: 11px;
+          padding: 8px 10px;
           color: #40516b;
-          font-size: 12px;
-          line-height: 1.5;
+          background: #fff;
+          border: 1px solid #e1e7ef;
+          border-radius: 8px;
+          font-size: 14px;
+          font-weight: 500;
+          line-height: 1.4;
           cursor: pointer;
+          transition: background-color 0.18s, border-color 0.18s;
+        }
+        .wq-check-option:hover {
+          background: #f5f8fc;
+          border-color: #a9c1e3;
         }
         .wq-check-option input {
           width: 16px;
+          min-width: 16px;
           height: 16px;
+          min-height: 16px;
           flex: none;
-          margin: 1px 0 0;
-          accent-color: #168b70;
+          margin: 0;
+          padding: 0;
+          accent-color: #2fc34a;
+          cursor: pointer;
+        }
+        .wq-field .wq-check-option {
+          font-weight: 500;
+        }
+        .wq-check-option:focus-within {
+          outline: 3px solid rgba(47, 195, 74, 0.35);
+          outline-offset: 1px;
         }
         .wq-message {
           margin: 18px 0;
-          padding: 13px 15px;
+          padding: 14px 16px;
           color: #9f2d35;
           background: #fff2f2;
           border: 1px solid #f2c9cc;
           border-radius: 11px;
-          font-size: 13px;
+          font-size: 14px;
         }
         .wq-success-card {
           max-width: 760px;
@@ -400,9 +590,11 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
           cursor: pointer;
         }
         .wq-success-actions button {
-          color: #fff;
-          background: linear-gradient(100deg, #126c9a, #168b70);
+          color: #0b2455;
+          background: #2fc34a;
           border: 0;
+          box-shadow: 0 8px 22px rgba(47, 195, 74, 0.25);
+          transition: transform 0.18s, box-shadow 0.18s, background-color 0.18s;
         }
         .wq-success-actions a {
           color: var(--navy);
@@ -412,19 +604,27 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         .wq-submit {
           margin-top: 20px;
           padding: 14px 23px;
-          color: #fff;
-          background: linear-gradient(100deg, #126c9a, #168b70);
+          color: #0b2455;
+          background: #2fc34a;
           border: 0;
           border-radius: 12px;
-          box-shadow: 0 8px 18px #126c9a2c;
-          font-size: 14px;
+          box-shadow: 0 8px 22px rgba(47, 195, 74, 0.25);
+          font-size: 15px;
           font-weight: 750;
           cursor: pointer;
           transition: transform 0.18s, box-shadow 0.18s;
         }
-        .wq-submit:hover:not(:disabled) {
+        .wq-submit:hover:not(:disabled),
+        .wq-success-actions button:hover {
           transform: translateY(-1px);
-          box-shadow: 0 11px 22px #126c9a3b;
+          background: #28b642;
+          box-shadow: 0 11px 24px rgba(47, 195, 74, 0.34);
+        }
+        .wq-submit:focus-visible,
+        .wq-success-actions button:focus-visible,
+        .wq-success-actions a:focus-visible {
+          outline: 3px solid rgba(47, 195, 74, 0.5);
+          outline-offset: 3px;
         }
         .wq-submit:disabled {
           opacity: 0.6;
@@ -432,27 +632,69 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         }
         @media (max-width: 760px) {
           .aptixon-website-quote {
-            padding: 28px 16px;
+            padding: 0 12px 32px;
+          }
+          .wq-hero {
+            margin: 0 -12px;
+            padding: 18px;
+          }
+          .wq-hero-inner {
+            min-height: 96px;
           }
           .wq-card {
-            padding: 21px 16px;
+            padding: 18px 16px 22px;
           }
+          .wq-hero-art {
+            width: 190px;
+            transform: scale(0.82);
+            transform-origin: right center;
+          }
+        }
+        @media (max-width: 560px) {
           .wq-grid {
             grid-template-columns: 1fr;
           }
           .wq-full {
             grid-column: auto;
           }
-        }
-        @media (max-width: 420px) {
+          .wq-hero-art {
+            display: none;
+          }
+          .wq-hero h1 {
+            font-size: 24px;
+          }
           .wq-checks {
             grid-template-columns: 1fr;
           }
-          .wq-head h2 {
-            font-size: 19px;
-          }
         }
       `}</style>
+
+      <header className="wq-hero">
+        <div className="wq-hero-inner">
+          <div className="wq-hero-copy">
+            <span className="wq-kicker">Aptixon Infotech</span>
+            <h1>
+              Website Development –
+              <br />
+              <span>Customer Requirement Form</span>
+            </h1>
+            <p>
+              Share your requirements with us to help prepare an accurate
+              project estimation.
+            </p>
+          </div>
+          <div className="wq-hero-art" aria-hidden="true">
+            <Image
+              className="wq-hero-image"
+              src="/images/aptixon-infotech-hero.png"
+              alt=""
+              fill
+              priority
+              sizes="(max-width: 760px) 30vw, 340px"
+            />
+          </div>
+        </div>
+      </header>
 
       {referenceNumber ? (
         <section
@@ -498,19 +740,14 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
           </div>
         </section>
       ) : (
-      <form className="wq-card" onSubmit={handleSubmit}>
-        <header className="wq-head">
-          <span className="wq-kicker">Aptixon Infotech</span>
-          <h2>Website Development Customer Requirement Form</h2>
-          <p>
-            Please share your requirements to help us prepare an accurate
-            project estimation. Fields marked * are required.
-          </p>
-        </header>
-
+      <form className="wq-card" onSubmit={handleSubmit} noValidate>
         <section className="wq-section">
-          <h3>Customer Information</h3>
-          <p>Your contact details</p>
+          <div className="wq-section-heading">
+            <span className="wq-section-icon" aria-hidden="true">
+              <UserRound />
+            </span>
+            <h2>Customer Information</h2>
+          </div>
           <div className="wq-grid">
             <div className="wq-field">
               <label htmlFor="wq-name">
@@ -543,34 +780,113 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
                 id="wq-email"
                 type="email"
                 required
+                maxLength={255}
                 autoComplete="email"
                 placeholder="you@company.com"
                 value={values.email}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={
+                  fieldErrors.email ? "wq-email-error" : undefined
+                }
                 onChange={(event) => setField("email", event.target.value)}
+                onBlur={() => validateField("email")}
               />
+              {fieldErrors.email && (
+                <span
+                  className="wq-field-error"
+                  id="wq-email-error"
+                  role="alert"
+                >
+                  {fieldErrors.email}
+                </span>
+              )}
+            </div>
+            <div className="wq-field">
+              <label htmlFor="wq-age">
+                Age <b>*</b>
+              </label>
+              <input
+                id="wq-age"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                maxLength={3}
+                required
+                placeholder="18"
+                value={values.age}
+                aria-invalid={Boolean(fieldErrors.age)}
+                aria-describedby={fieldErrors.age ? "wq-age-error" : undefined}
+                onChange={(event) => setField("age", event.target.value)}
+                onBlur={() => validateField("age")}
+              />
+              {fieldErrors.age && (
+                <span className="wq-field-error" id="wq-age-error" role="alert">
+                  {fieldErrors.age}
+                </span>
+              )}
             </div>
             <div className="wq-field">
               <label htmlFor="wq-phone">
-                Contact Number <b>*</b>
+                Mobile Number <b>*</b>
               </label>
               <input
                 id="wq-phone"
                 type="tel"
                 required
                 autoComplete="tel"
-                placeholder="Your contact number"
+                maxLength={16}
+                placeholder="Enter mobile no"
                 value={values.phone}
+                aria-invalid={Boolean(fieldErrors.phone)}
+                aria-describedby={fieldErrors.phone ? "wq-phone-error" : undefined}
                 onChange={(event) => setField("phone", event.target.value)}
+                onBlur={() => validateField("phone")}
               />
+              {fieldErrors.phone && (
+                <span className="wq-field-error" id="wq-phone-error" role="alert">
+                  {fieldErrors.phone}
+                </span>
+              )}
+            </div>
+            <div className="wq-field">
+              <label htmlFor="wq-event-date">
+                Event Date <b>*</b>
+              </label>
+              <input
+                id="wq-event-date"
+                type="date"
+                required
+                min={getLocalTodayIsoDate()}
+                value={values.eventDate}
+                aria-invalid={Boolean(fieldErrors.eventDate)}
+                aria-describedby={
+                  fieldErrors.eventDate ? "wq-event-date-error" : undefined
+                }
+                onChange={(event) => setField("eventDate", event.target.value)}
+                onBlur={() => validateField("eventDate")}
+              />
+              {fieldErrors.eventDate && (
+                <span
+                  className="wq-field-error"
+                  id="wq-event-date-error"
+                  role="alert"
+                >
+                  {fieldErrors.eventDate}
+                </span>
+              )}
             </div>
           </div>
         </section>
 
         <section className="wq-section">
-          <h3>Website Requirements</h3>
-          <p>Tell us what you would like to build</p>
+          <div className="wq-section-heading">
+            <span className="wq-section-icon" aria-hidden="true">
+              <Layers3 />
+            </span>
+            <h2>Website Requirements</h2>
+          </div>
           <div className="wq-grid">
-            <div className="wq-full">
+            <div>
               {renderSelect(
                 "wq-type",
                 "1. What type of website do you need?",
@@ -578,7 +894,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
                 "websiteType",
               )}
             </div>
-            <div className="wq-full">
+            <div>
               {renderSelect(
                 "wq-pages",
                 "2. How many pages do you require?",
@@ -588,8 +904,8 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
             </div>
             <div className="wq-field wq-full">
               <span className="wq-label">
-                3. What features and functionalities do you require? (Select all
-                applicable features) <b>*</b>
+              3. Which features should your website include? (Select all that
+              apply) <b>*</b>
               </span>
               <div className="wq-checks">
                 {infotechQuoteOptions.features.map((feature) => (
@@ -604,7 +920,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
                 ))}
               </div>
             </div>
-            <div className="wq-full">
+            <div>
               {renderSelect(
                 "wq-budget",
                 "4. What is your estimated budget?",
@@ -612,7 +928,7 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
                 "budget",
               )}
             </div>
-            <div className="wq-full">
+            <div>
               {renderSelect(
                 "wq-timeline",
                 "5. What is your expected delivery timeline?",
@@ -648,7 +964,12 @@ export default function QuoteRequestForm({ onSubmit }: Props) {
         </section>
 
         <section className="wq-section">
-          <h3>Additional Requirements</h3>
+          <div className="wq-section-heading">
+            <span className="wq-section-icon" aria-hidden="true">
+              <Code2 />
+            </span>
+            <h2>Additional Requirements</h2>
+          </div>
           <p>
             Optional — share any other details that may help us understand your
             project

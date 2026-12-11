@@ -14,7 +14,9 @@ model WebsiteRequirement {
   fullName    String  @db.VarChar(150)
   companyName String? @db.VarChar(150)
   email       String  @db.VarChar(255)
+  age         Int?
   phone       String  @db.VarChar(30)
+  eventDate   DateTime? @db.Date
 
   websiteType String   @db.VarChar(100)
   pageCount   String   @db.VarChar(50)

@@ -53,7 +53,9 @@ type WebsiteRequirement = {
   fullName: string;
   companyName: string | null;
   email: string;
+  age: number | null;
   phone: string;
+  eventDate: string | null;
   websiteType: string;
   budget: string;
   timeline: string;
@@ -202,7 +204,11 @@ function isWebsiteRequirement(value: unknown): value is WebsiteRequirement {
     (typeof requirement.companyName === "string" ||
       requirement.companyName === null) &&
     typeof requirement.email === "string" &&
+    (typeof requirement.age === "number" ||
+      requirement.age === null) &&
     typeof requirement.phone === "string" &&
+    (typeof requirement.eventDate === "string" ||
+      requirement.eventDate === null) &&
     typeof requirement.websiteType === "string" &&
     typeof requirement.budget === "string" &&
     typeof requirement.timeline === "string" &&
